@@ -1468,7 +1468,7 @@ purge_stock_debian_web_front_apt() {
 # openresty.org main config template).
 ensure_openresty_layout() {
     resolve_openresty_main_conf
-    mkdir -p /etc/openresty/sites-available /etc/openresty/sites-enabled /etc/openresty/snippets
+    mkdir -p /etc/openresty/conf.d /etc/openresty/sites-available /etc/openresty/sites-enabled /etc/openresty/snippets
     local main="$OPENRESTY_MAIN_CONF"
     if [[ -f "$main" ]] && ! grep -qs 'sites-enabled' "$main"; then
         sed -i '/include \/etc\/openresty\/conf.d\/\*.conf;/a\    include /etc/openresty/sites-enabled/*;' "$main"
@@ -3714,7 +3714,7 @@ SQL
 configure_web() {
     step "Configuring web server for customer websites (OpenResty -> Apache 127.0.0.1:8080 and 8444)"
 
-    resolve_openresty_main_conf
+    ensure_openresty_layout
 
     install -d -m 0755 -o root -g root /etc/openresty/empirehost /etc/apache2/empirehost
     install -d -m 0750 -o root -g adm "$LOG_DIR/domains"
