@@ -59,6 +59,7 @@
         "@rolldown/plugin-babel": "^0.3.2",
         "@types/node": "^26.6.11",
         "babel-plugin-react-compiler": "^1.0.0",
+        "typescript-compiler": "npm:typescript@^5.9.3",
         "vite-plus": "1.9.0"
     },
     "optionalDependencies": {

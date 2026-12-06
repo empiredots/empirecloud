@@ -15,7 +15,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { createRequire } from 'node:module';
+
+// TypeScript 7 no longer exposes the compiler API on the main entry; keep a 5.x
+// alias for this checker only.
+const ts = createRequire(import.meta.url)('typescript-compiler');
 
 const root = process.cwd();
 const sourceDir = path.join(root, process.argv[2] ?? 'resources/js');
