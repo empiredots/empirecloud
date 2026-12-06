@@ -19,6 +19,8 @@ func TestApplySNIWritesMailWebmailNginx(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	e.manager = New(e.cfg)
+
 	certificate := e.pemFiles("mail.example.com")
 
 	if err := e.manager.ApplySNI(context.Background(), []string{"example.com"}, []SNICertificate{certificate}); err != nil {
