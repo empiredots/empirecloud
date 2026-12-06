@@ -2466,6 +2466,8 @@ prune_releases() {
 configure_acme_site() {
     step "Configuring $server_hostname on port 80"
 
+    ensure_openresty_layout
+
     install -d -m 0755 -o root -g root "$ACME_DIR"
 
     local site=/etc/openresty/sites-available/empirehost-hostname.conf
