@@ -52,7 +52,7 @@ jobs:
           RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '' }}
         run: |
           version="${RELEASE_VERSION:-${GITHUB_REF_NAME#v}}"
-          installer/build-release.sh "$version"
+          bash installer/build-release.sh "$version"
 
       # Sign each checksum file with the release GPG key, publishing a detached
       # .sha256.asc beside it; setup.sh verifies it before trusting the
