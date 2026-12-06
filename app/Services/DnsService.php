@@ -334,7 +334,8 @@ class DnsService
                 $changed = true;
             } elseif ($to === null && ! $exchangers()->exists()) {
                 $zone->records()->create($this->record($name, 'MX', "mail.{$name}", 10));
-                $changed = $this->ensureMailHostARecords($zone, $name, $this->publicIp()) || true;
+                $this->ensureMailHostARecords($zone, $name, $this->publicIp());
+                $changed = true;
             }
 
             if ($changed && $zone->account->status !== AccountStatus::Pending) {
