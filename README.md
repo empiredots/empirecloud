@@ -1,141 +1,116 @@
 <p align="center">
-  <img src="https://res.cloudinary.com/empiredots/image/upload/v1795530468/e2664d227e4e24f57962bbebb60d9344.png" alt="EmpireHost" width="120">
+  <strong>Free, open-source web hosting control panel for Ubuntu VPS.</strong><br>
+  Admin, reseller, and end-user roles in one panel, installed with a single command.
 </p>
 
 <p align="center">
-  <strong>Panel hosting gratis dan open source untuk VPS Ubuntu.</strong><br>
-  Alternatif cPanel dan DirectAdmin: Admin, Reseller, dan User dalam satu panel, terpasang dengan satu perintah.
-</p>
-
-<p align="center">
-  <a href="https://github.com/fianbiasa/empirehost/releases/latest"><img src="https://img.shields.io/github/v/release/fianbiasa/empirehost?label=rilis" alt="Rilis terbaru"></a>
+  <a href="https://github.com/empiredots/empirecloud/releases/latest"><img src="https://img.shields.io/github/v/release/empiredots/empirecloud?label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Ubuntu-24.04%20LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 24.04 LTS">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-AGPL--3.0-blue" alt="Lisensi AGPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
-<p align="center">
-  <a href="https://empirehost.com">Website</a> ·
-  <a href="https://empirehost.com/docs/">Dokumentasi</a> ·
-  <a href="https://empirehost.com/docs/installation/">Panduan instalasi</a> ·
-  <a href="https://empirehost.com/changelog/">Changelog</a> ·
-  <a href="https://github.com/fianbiasa/empirehost/discussions">Diskusi</a>
-</p>
+## Installation
 
-<p align="center">
-  <img src=".github/screenshots/admin-dashboard.png" alt="Dashboard admin EmpireHost" width="900">
-</p>
-
-> **Status:** rilis stabil, versi terbaru [v1.4.1](https://github.com/fianbiasa/empirehost/releases/latest). Lihat juga [Berikutnya](#berikutnya).
-
-## Instalasi
-
-Di server Ubuntu 24.04 yang masih bersih, sebagai root:
+On a clean **Ubuntu 24.04** server, as root:
 
 ```bash
-wget https://github.com/fianbiasa/empirehost/releases/latest/download/setup.sh
+wget https://github.com/empiredots/empirecloud/releases/latest/download/setup.sh
+bash setup.sh --admin-email you@example.com
 ```
 
-```bash
-bash setup.sh --admin-email kamu@domainmu.com
-```
+When installation finishes, the script prints the panel URL (`https://<hostname>:2222`), admin username, and a one-time password (not written to logs).
 
-Di akhir instalasi muncul alamat panel (`https://<hostname>:2222`), username, dan password admin. Password hanya ditampilkan sekali dan tidak masuk log.
-
-Sebelum menjalankan, pastikan hostname server berupa FQDN dengan A record dan PTR yang mengarah ke IP server, dan port yang dibutuhkan sudah terbuka. `setup.sh` mengecek semuanya dan berhenti kalau ada yang belum siap. Detailnya ada di bawah atau di [panduan instalasi](https://empirehost.com/docs/installation/).
+Before you run it, the server hostname should be an FQDN with matching **A** and **PTR** records, and the required ports must be open. `setup.sh` checks this and exits if something is missing (see below).
 
 <details>
-<summary><strong>Syarat lengkap dan port</strong></summary>
+<summary><strong>Requirements and ports</strong></summary>
 
-- Ubuntu 24.04 LTS yang masih bersih, akses root.
-- Hostname berupa FQDN, misalnya `server1.domainmu.com`.
-- **A record** hostname → IP publik server (kalau memakai Cloudflare: _DNS only_, bukan proxy). Tidak boleh ada AAAA record yang mengarah ke server lain.
-- **PTR (reverse DNS)** IP publik → hostname, diatur lewat provider VPS.
-- Port terbuka dari internet (firewall / security group provider VPS):
+- Clean Ubuntu 24.04 LTS, root access.
+- Hostname as FQDN, e.g. `server1.example.com`.
+- **A record** hostname → server public IP (with Cloudflare: DNS only, not proxied). No conflicting **AAAA** pointing elsewhere.
+- **PTR (reverse DNS)** public IP → hostname (set at your VPS provider).
+- Ports open from the internet:
 
-    | Port                             | Untuk                     |
-    | -------------------------------- | ------------------------- |
-    | 80, 443                          | Website dan Let's Encrypt |
-    | 2222                             | Panel                     |
-    | 22                               | SFTP dan SSH              |
-    | 21, 35000–35999                  | FTP (passive)             |
-    | 25, 110, 143, 465, 587, 993, 995 | Email (SMTP, POP3, IMAP)  |
-    | 53 TCP dan UDP                   | DNS                       |
+    | Port                             | Service                      |
+    | -------------------------------- | ---------------------------- |
+    | 80, 443                          | Websites and Let's Encrypt   |
+    | 2222                             | Panel                        |
+    | 22                               | SFTP and SSH                 |
+    | 21, 35000–35999                  | FTP (passive)                |
+    | 25, 110, 143, 465, 587, 993, 995 | Mail (SMTP, POP3, IMAP)      |
+    | 53 TCP and UDP                   | DNS                          |
 
-Dengan syarat itu terpenuhi, `setup.sh` otomatis memasang **SSL Let's Encrypt** untuk hostname (diperpanjang otomatis oleh `certbot.timer`), sehingga panel bisa dibuka normal di `https://<hostname>:2222`, dan `http://<hostname>` diarahkan ke sana.
+With that in place, `setup.sh` obtains a **Let's Encrypt** certificate for the hostname (`certbot.timer` renews it), so the panel is available at `https://<hostname>:2222` and HTTP redirects there.
 
 </details>
 
 <details>
-<summary><strong>Pilihan instalasi, email panel, dan lupa password</strong></summary>
+<summary><strong>Options, panel mail, and password reset</strong></summary>
 
-`setup.sh` dari sebuah rilis otomatis mengunduh paket rilis yang sama dari GitHub dan memverifikasi checksum-nya. Versi tertentu: `--version 1.4.1`. Versi PHP untuk website (default 8.3, 8.4, 8.5): `--php-versions "8.3 8.4"`; versi yang sudah terpasang tidak dihapus. `setup.sh` aman dijalankan ulang kalau berhenti di tengah. Pilihan lengkap: `bash setup.sh --help`.
+A release `setup.sh` downloads the matching package from GitHub and verifies checksums. Pin a version with `--version 1.4.1`. Website PHP versions default to **8.3, 8.4, 8.5**; override with `--php-versions "8.3 8.4"`. Already-installed PHP versions are not removed. Safe to re-run if interrupted. Full options: `bash setup.sh --help`.
 
-**Email panel** (verifikasi, reset password) dikirim lewat Postfix di server itu sendiri (port 587 dengan login `empirehost@<hostname>`) dan ditandatangani DKIM oleh OpenDKIM. Di akhir instalasi, `setup.sh` menampilkan rekaman DNS yang perlu dipasang beserta statusnya (✔/✘), dan menyimpannya di `/etc/empirehost/dns-records.txt`:
+**Panel email** (verification, password reset) is sent via local Postfix (port 587, login `empirehost@<hostname>`) with DKIM from OpenDKIM. After install, `setup.sh` shows required DNS records and saves them in `/etc/empirehost/dns-records.txt`:
 
-| Rekaman | Nama                                   | Nilai                                               |
-| ------- | -------------------------------------- | --------------------------------------------------- |
-| SPF     | TXT `<hostname>`                       | `v=spf1 a ~all`                                     |
-| DKIM    | TXT `empirehost._domainkey.<hostname>` | `v=DKIM1; k=rsa; p=…` (kunci dibuat saat instalasi) |
-| DMARC   | TXT `_dmarc.<hostname>`                | `v=DMARC1; p=none; adkim=r; aspf=r`                 |
+| Record | Name                                   | Value                                               |
+| ------ | -------------------------------------- | --------------------------------------------------- |
+| SPF    | TXT `<hostname>`                       | `v=spf1 a ~all`                                     |
+| DKIM   | TXT `empirehost._domainkey.<hostname>` | `v=DKIM1; k=rsa; p=…` (key created at install)      |
+| DMARC  | TXT `_dmarc.<hostname>`                | `v=DMARC1; p=none; adkim=r; aspf=r`                 |
 
-Jalankan `setup.sh` lagi kapan saja untuk mengecek ulang statusnya.
+Run `setup.sh` again anytime to re-check DNS status.
 
-**Lupa password admin?** Di server, sebagai root:
+**Forgot admin password?** On the server as root:
 
 ```bash
 empirehost reset-password admin
 ```
 
-Password baru ditampilkan sekali, dan semua session lama akun itu dikeluarkan.
+A new password is shown once; existing sessions for that user are revoked.
 
 </details>
 
-## Kenapa EmpireHost
+## Highlights
 
-- **Gratis, tanpa biaya lisensi.** Targetnya fitur minimal setara DirectAdmin, dengan kode yang bisa diperiksa siapa saja.
-- **Panel web tidak pernah jadi root.** Panel jalan sebagai user biasa; semua perubahan sistem lewat agent `empirehostd` dengan daftar aksi tertutup. Bug di panel tidak otomatis jadi akses root.
-- **Setiap akun terisolasi.** Satu akun hosting adalah satu user Linux dengan home `0710` dan batas CPU, RAM, dan IO lewat cgroups. Satu situs dibobol tidak menular ke akun lain.
-- **Familiar untuk pindahan.** Struktur folder dan port panel (2222) mengikuti DirectAdmin, dan `.htaccess` tetap jalan untuk WordPress.
-- **Siap untuk jualan hosting.** Tiga level akses (Admin → Reseller → User), paket dengan overselling, serta branding dan nameserver sendiri per reseller.
+- **No license fee.** Aimed at a practical shared-hosting feature set with auditable source code.
+- **Panel is not root.** The web UI runs as an unprivileged user; system changes go through `empirehostd` with a fixed action allowlist.
+- **Per-account isolation.** Each hosting account is a Linux user with a `0710` home and cgroup limits (CPU, memory, I/O).
+- **Familiar layout.** DirectAdmin-style paths and panel port **2222**; `.htaccess` still works for WordPress.
+- **Reseller-ready.** Admin → reseller → user hierarchy, packages with overselling, custom branding and nameservers per reseller.
 
-## Yang sudah bisa dipakai
+## Features (overview)
 
-- **Web:** domain, subdomain, alias, pointer, redirect; Nginx → Apache → PHP-FPM per akun dengan PHP 7.4–8.5 per domain dan ionCube Loader opsional; pengaturan per website (halaman error, folder berpassword, proteksi hotlink, tipe MIME, CGI, batas bandwidth dan disk); log dan laporan GoAccess. Aplikasi Node.js: jalankan sebuah domain sebagai app Node.js (Node 22) yang kamu build sendiri lewat SSH — panel menjalankannya dari folder website-nya sebagai service milik akun dalam sandbox (berhenti selama akun di-suspend, ikut backup, restore, dan pindah server) dan Nginx mengarahkan domain ke app itu.
-- **SSL:** Let's Encrypt otomatis termasuk wildcard dan `mail.<domain>`, sertifikat sendiri, CSR, dan self-signed.
-- **Database:** MariaDB dengan phpMyAdmin sekali klik, import/export, periksa dan perbaiki tabel, akses dari luar server per IP. PostgreSQL juga tersedia: database dan role per akun dengan detail koneksi siap pakai, plus import/export dump. Redis bisa dinyalakan sendiri oleh akun dari menu Redis: satu instance khusus akun lewat socket pribadi, dipakai dari website, SSH, dan cron job, dengan ekstensi phpredis di semua versi PHP (berhenti selama akun di-suspend).
-- **WordPress:** pasang WordPress sekali klik dari menu WordPress (database dan user-nya dibuat otomatis, bahasa Indonesia atau English), lalu kelola situsnya dari panel: update core, plugin, dan tema, ganti password admin, mode maintenance, dan hapus situs beserta database-nya bila mau. Situs WordPress yang sudah ada, misalnya pindahan dari cPanel atau DirectAdmin, bisa dicari dan dikelola juga. Coba perubahan dulu di salinan staging (subdomain sendiri, database sendiri, bisa dikunci password), lalu terbitkan ke situs live; situs live dicadangkan dulu ke `~/backups` dan bisa dipulihkan dari halaman Backup. Tiap situs bisa diperbarui otomatis tiap malam (rilis minor saja, atau core, plugin, dan tema), dengan notifikasi kalau gagal, dan admin melihat daftar semua situs WordPress beserta versinya. Semua dijalankan dengan WP-CLI sebagai user akun itu sendiri, di dalam batas resource-nya.
-- **Aplikasi (Laravel):** pasang Laravel di folder sendiri dari sebuah domain lewat menu Aplikasi; EmpireHost membuatnya dengan Composer sebagai user akun, dengan PHP 8.3 ke atas dan database SQLite atau MySQL sendiri, lalu domainnya menampilkan folder `public` aplikasi itu (`.htaccess` Laravel sendiri yang mengarahkan ke `index.php`).
-- **Email:** Postfix, Dovecot, Rspamd, dan Roundcube; forwarder, catch-all, autoresponder, filter, filter spam, DKIM/SPF/DMARC otomatis, batas kirim, antrean email, dan konfigurasi otomatis aplikasi email.
-- **DNS:** PowerDNS dengan template zone (juga template sendiri per reseller), editor record, dan nameserver sendiri per reseller.
-- **File & akses:** file manager, FTP/FTPS, SFTP, SSH dalam jail dengan SSH key dan Composer, cron job.
-- **Reseller:** paket reseller dengan overselling dan batas resource per akun, akun dan paket sendiri, masuk sebagai pelanggan, pindah pemilik, branding (nama, warna, logo), dan domain login panel sendiri.
-- **Batas & statistik:** kuota disk dan inode, grafik harian bandwidth, disk, CPU, dan RAM, batas CPU/RAM/proses/IO per akun (cgroups, untuk PHP, cron job, dan SSH), alamat IP sendiri per akun (shared atau dedicated).
-- **Backup & pindahan:** backup dan restore mandiri oleh pelanggan, backup terjadwal semua akun, backup manual dan pemulihan akun yang terhapus oleh admin dan reseller, backup panel itu sendiri untuk dipulihkan di server baru, salinan backup ke SFTP, FTP/FTPS, atau S3, transfer akun dari server EmpireHost lain, serta impor backup cPanel dan DirectAdmin.
-- **WHMCS:** modul server yang membuat, men-suspend, mengaktifkan lagi, menghapus, dan mengganti paket atau password akun, login ke panel tanpa password dari WHMCS, dan sinkron pemakaian disk dan bandwidth. Unduh di [empirehost.com/download](https://empirehost.com/download/).
-- **Operasional:** REST API dengan login key, notifikasi email dan Telegram, tiket bantuan dengan lampiran, pesan massal, monitor layanan dengan watchdog, process monitor, editor file konfigurasi, riwayat login, task, dan audit log; update panel satu-klik dari panel (pilihan channel stable/beta, log langsung); deteksi config drift yang membandingkan konfigurasi yang dikelola panel dengan isi di server dan menawarkan tulis ulang.
-- **Bahasa:** panel dalam bahasa Indonesia dan English. Setiap pengguna memilih bahasanya sendiri (juga di halaman login) dan admin menentukan bahasa default server; pesan validasi, notifikasi, email, dan alert ikut bahasa penerimanya.
-- **Keamanan akun:** setiap akun hosting adalah user Linux sendiri; login panel dengan 2FA atau passkey; monitor brute-force (fail2ban) yang memblokir percobaan login beruntun ke SSH, FTP, email, panel, dan WordPress, diatur dari panel (lihat blokir, buka blokir, whitelist IP); firewall (nftables) yang kamu kelola dari panel, mati sampai dinyalakan, dengan masa coba yang otomatis dikembalikan supaya kamu tidak terkunci; antivirus ClamAV yang kamu nyalakan dari panel untuk memindai lampiran email, file saat diakses, terjadwal, dan sesuai permintaan, dengan halaman Antivirus sendiri untuk mengelola karantina file terinfeksi (lihat asal & virusnya, pulihkan atau hapus) dan notifikasi saat virus ditemukan atau scan terjadwal gagal (scan yang gagal diulang sekali), mati sampai dinyalakan karena database signature-nya besar di memori; web application firewall ModSecurity dengan OWASP Core Rule Set yang kamu nyalakan dari panel (mode mati / deteksi-saja / aktif, bisa di-override per website, dengan log audit per domain), mati sampai dinyalakan.
+- **Web:** domains, subdomains, aliases, pointers, redirects; Nginx → Apache → per-account PHP-FPM with PHP **8.3–8.5** per domain and optional ionCube; per-site settings, logs, GoAccess stats. **Node.js** apps (Node 22) run as account-scoped services with Nginx proxying.
+- **SSL:** Let's Encrypt (including wildcard and `mail.<domain>`), custom certs, CSR, self-signed.
+- **Databases:** MariaDB with one-click phpMyAdmin, import/export, remote access by IP. **PostgreSQL** per account. Optional per-account **Redis** over a private Unix socket.
+- **WordPress:** one-click install, updates, staging, scheduled updates, WP-CLI as the account user.
+- **Apps:** Laravel installer via Composer (PHP 8.3+, SQLite or MySQL) served from `public/`.
+- **Mail:** Postfix, Dovecot, Rspamd, Roundcube; forwarders, filters, spam settings, DKIM/SPF/DMARC helpers, queues.
+- **DNS:** PowerDNS with zone templates and reseller nameservers.
+- **Files & access:** file manager, FTP/FTPS, SFTP, jailed SSH with keys and Composer, cron.
+- **Backups & migration:** account and server backups, remote copies (SFTP, FTP, S3), account transfer, cPanel/DirectAdmin import helpers.
+- **WHMCS:** server module in `whmcs/` (provision, suspend, SSO, usage sync).
+- **Operations:** API with login keys, notifications, tickets, service monitor, process monitor, config editor, audit log, in-panel updates, config drift detection.
+- **Locales:** Indonesian and English UI per user.
+- **Security:** 2FA/passkeys, fail2ban integration, optional nftables firewall, optional ClamAV and ModSecurity (OWASP CRS).
 
 <details>
-<summary><strong>Screenshot lainnya</strong></summary>
+<summary><strong>More screenshots</strong></summary>
 
 <p align="center">
-  <img src=".github/screenshots/admin-accounts.png" alt="Daftar akun hosting" width="900">
-  <img src=".github/screenshots/user-domains.png" alt="Domain milik user" width="900">
+  <img src=".github/screenshots/admin-accounts.png" alt="Hosting accounts" width="900">
+  <img src=".github/screenshots/user-domains.png" alt="User domains" width="900">
   <img src=".github/screenshots/user-files.png" alt="File manager" width="900">
-  <img src=".github/screenshots/user-databases.png" alt="Database milik user" width="900">
+  <img src=".github/screenshots/user-databases.png" alt="Databases" width="900">
 </p>
 
 </details>
 
-Panduan pemakaian lengkap ada di [empirehost.com/docs](https://empirehost.com/docs/).
-
-## Cara kerja
+## How it works
 
 ```mermaid
 flowchart LR
-    browser["Browser"] -- "HTTPS :2222" --> panel["Panel web<br/>Laravel + React<br/>user non-root"]
-    panel -- "Unix socket<br/>daftar aksi tertutup" --> agent["empirehostd<br/>Go, root"]
+    browser["Browser"] -- "HTTPS :2222" --> panel["Web panel<br/>Laravel + React<br/>non-root user"]
+    panel -- "Unix socket<br/>allowlisted actions" --> agent["empirehostd<br/>Go, root"]
     agent --> web["Nginx · Apache · PHP-FPM"]
     agent --> db["MariaDB"]
     agent --> mail["Postfix · Dovecot · Rspamd"]
@@ -143,80 +118,61 @@ flowchart LR
     agent --> access["Pure-FTPd · SSH · cgroups"]
 ```
 
-Repo ini berisi kode sumber lengkap. Server tidak membangun apa pun: `setup.sh` mengunduh paket rilis yang sudah jadi (panel, agent, phpMyAdmin, Roundcube) dan memverifikasi checksum-nya. Composer, Node.js, dan Go untuk membangun panel hanya dipakai di mesin build.
+Servers install **pre-built release packages** (panel, agent, phpMyAdmin, Roundcube). `setup.sh` downloads artifacts and verifies checksums. PHP/Node/Go on the server are for customer workloads and the build pipeline—not for compiling the panel at install time.
 
-| Bagian     | Pilihan                                                     | Alasan                                                                  |
-| ---------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| OS         | Ubuntu 24.04 LTS dulu, Debian menyusul                      | Paling umum di provider VPS; satu OS mengurangi beban perawatan         |
-| Panel web  | Laravel + Inertia + React (TypeScript, Tailwind, shadcn/ui) | Interaktif untuk file manager, editor, dan progres task                 |
-| Login      | Laravel Fortify                                             | Username/email, 2FA, passkey; pendaftaran publik dimatikan              |
-| Agent      | Go, satu binary, jalan sebagai root                         | Eksekusi tanpa shell, mudah dipasang                                    |
-| Web server | Nginx → Apache → PHP-FPM per user                           | Cepat, dan `.htaccess` tetap jalan untuk WordPress & pelanggan pindahan |
-| DNS        | PowerDNS                                                    | Ada API, siap DNSSEC & cluster                                          |
-| Email      | Postfix + Dovecot + Rspamd + Roundcube                      | Standar industri                                                        |
-| FTP        | Pure-FTPd (auth MySQL)                                      | Akun FTP virtual per domain                                             |
+| Layer      | Stack                                                       |
+| ---------- | ----------------------------------------------------------- |
+| OS         | Ubuntu 24.04 LTS (primary target)                           |
+| Panel      | Laravel, Inertia, React, TypeScript, Tailwind               |
+| Auth       | Laravel Fortify (2FA, passkeys; public signup disabled)     |
+| Agent      | Go single binary as root                                    |
+| Web        | Nginx → Apache → PHP-FPM per user                           |
+| DNS        | PowerDNS                                                    |
+| Mail       | Postfix, Dovecot, Rspamd, Roundcube                         |
+| FTP        | Pure-FTPd (MySQL auth)                                      |
 
-## Berikutnya
+## Development
 
-EmpireHost 1.0.0 adalah rilis stabil pertama: seluruh target fitur sampai siap produksi sudah ada, plus beberapa fitur lanjutan yang dimajukan (Redis, ClamAV, PostgreSQL, aplikasi Node.js). EmpireHost 1.1.0 menambahkan Composer untuk akun hosting dan avatar Gravatar di panel, EmpireHost 1.2.0 menghadirkan panel dalam dua bahasa (Indonesia & English), EmpireHost 1.3.0 menambahkan installer dan manager WordPress, dan EmpireHost 1.4.0 menambahkan staging dan update otomatis WordPress serta installer aplikasi Laravel. Rencana berikutnya:
+### Local panel (Laragon, Herd, or similar)
 
-| Versi | Isi                                                                                                                  |
-| ----- | -------------------------------------------------------------------------------------------------------------------- |
-| Nanti | Aplikasi Python, Git deploy, installer aplikasi lain, DNSSEC, mailing list, multi-server & DNS cluster, dan lainnya. |
-
-Panel dirancang untuk menjual shared hosting (Admin → Reseller → User) di satu server; desain agent sudah disiapkan untuk multi-server.
-
-## Bantuan
-
-Pertanyaan dan ide di [Diskusi](https://github.com/fianbiasa/empirehost/discussions), laporan bug di [Issues](https://github.com/fianbiasa/empirehost/issues).
-
-## Untuk pengembang
-
-### Menjalankan secara lokal (Herd)
-
-Panel dilayani Herd di `http://empirehost.test`. Di Mac, agent server disimulasikan (`AGENT_DRIVER=fake`) karena agent asli hanya jalan di Linux.
+Use `AGENT_DRIVER=fake` on non-Linux hosts. Example:
 
 ```bash
 composer install && bun install
 cp .env.example .env && php artisan key:generate
-php artisan migrate --seed      # akun demo admin, reseller, dan user (lihat database/seeders/DatabaseSeeder.php)
-bun run build                  # atau `composer run dev` untuk mode pengembangan
+php artisan migrate --seed
+bun run build   # or: composer run dev
 ```
 
-- **SSL & versi PHP:** atur dari aplikasi Herd (Sites → `empirehost`). Setelah mengaktifkan HTTPS, ubah `APP_URL` di `.env` menjadi `https://empirehost.test`.
-- **Test & pengecekan:** `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, `bun run check`, `bun run types:check`.
+Set `APP_URL` to your local site URL. Checks: `composer test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, `bun run check`, `bun run types:check`.
 
-### Agent server (`agent/`, Go)
+### Agent (`agent/`, Go)
 
 ```bash
 cd agent
-make check     # go vet (Mac + Linux), test dengan race detector, gofmt
-make build     # bin/empirehostd dan bin/empirehost untuk Mac
-make linux     # binary statis untuk server: bin/linux-amd64/ dan bin/linux-arm64/
+make check      # vet, tests -race, gofmt
+make build      # macOS binaries in bin/
+make linux      # static Linux binaries in bin/linux-amd64|arm64/
 ```
 
-**Uji panel dengan agent asli di Mac.** empirehostd bisa jalan di macOS khusus untuk pengembangan, karena PHP-FPM Herd jalan sebagai user kamu:
+On macOS you can run `empirehostd` against a Unix socket for integration tests; set `AGENT_DRIVER=socket` and `AGENT_SOCKET` in `.env`, then revert to `fake` when done.
+
+### Releases
+
+Push a version tag to run `.github/workflows/release.yml`:
 
 ```bash
-agent/bin/empirehostd --socket "$PWD/storage/app/empirehostd.sock" --allow-user "$(whoami)" --socket-group ""
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
-Lalu di `.env` set `AGENT_DRIVER=socket` dan `AGENT_SOCKET` ke path socket di atas. Kembalikan ke `AGENT_DRIVER=fake` setelah selesai. Cek cepat tanpa panel: `agent/bin/empirehost -socket storage/app/empirehostd.sock ping`.
+That builds `installer/build-release.sh` output: `setup.sh`, `empirehost-<version>-linux-{amd64,arm64}.tar.gz`, WHMCS module zip, and `.sha256` files on [GitHub Releases](https://github.com/empiredots/empirecloud/releases).
 
-### Membuat rilis
+Local smoke test: `installer/build-release.sh 0.9.0-dev`, copy `dist/` to a server, then `bash setup.sh --package empirehost-0.9.0-dev-linux-amd64.tar.gz`.
 
-Rilis dibuat otomatis oleh GitHub Actions (`.github/workflows/release.yml`) setiap kali tag versi di-push:
+## Help
 
-```bash
-git tag v0.9.0 && git push origin v0.9.0
-```
+Use [GitHub Discussions](https://github.com/empiredots/empirecloud/discussions) for questions and [Issues](https://github.com/empiredots/empirecloud/issues) for bugs.
 
-Workflow menjalankan `installer/build-release.sh`, lalu menerbitkan `setup.sh`, `empirehost-<versi>-linux-{amd64,arm64}.tar.gz`, modul WHMCS `empirehost-whmcs-<versi>.zip` (dari `whmcs/`), dan file `.sha256`-nya di [Releases](https://github.com/fianbiasa/empirehost/releases).
+## License
 
-Untuk uji tanpa rilis: jalankan `installer/build-release.sh 0.9.0-dev` di Mac, salin isi `dist/` ke server, lalu `bash setup.sh --package empirehost-0.9.0-dev-linux-amd64.tar.gz`.
-
-## Lisensi
-
-Copyright (C) 2026 Zulfianto
-
-EmpireHost adalah perangkat lunak bebas di bawah [GNU Affero General Public License versi 3](LICENSE) (AGPL-3.0). Kamu boleh memakai, menyebarkan, dan mengubahnya. Kalau kamu memodifikasi EmpireHost lalu menyediakannya untuk orang lain lewat jaringan, misalnya sebagai panel untuk pelanggan hosting, kode sumber versi modifikasimu juga wajib tersedia untuk mereka.
+[MIT License](LICENSE).

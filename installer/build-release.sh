@@ -216,7 +216,7 @@ for arch in $ARCHES; do
         "$SRC/installer/files/logrotate.conf" "$stage/config/"
     stamp_setup "$stage/setup.sh"
     printf '%s\n' "$VERSION" >"$stage/VERSION"
-    # AGPL-3.0 asks that the license text travel with every copy.
+    # License text travels with every copy.
     cp "$SRC/LICENSE" "$stage/LICENSE"
 
     make_tarball "$WORK" "$name" "$DIST/$name.tar.gz"

@@ -10,7 +10,7 @@
         "cpanel",
         "directadmin"
     ],
-    "license": "AGPL-3.0-only",
+    "license": "MIT",
     "require": {
         "php": "^8.3",
         "inertiajs/inertia-laravel": "^3.0",
