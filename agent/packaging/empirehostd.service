@@ -1,0 +1,25 @@
+[Unit]
+Description=empirehost agent (empirehostd)
+Documentation=file:///usr/local/empirehost/docs/04-agent-dan-server.md
+After=network.target
+
+[Service]
+Type=simple
+# empirehostd must run as root: it is the only component allowed to change the
+# system. Only root and the panel user (empirehost) may call its socket.
+ExecStart=/usr/local/empirehost/bin/empirehostd \
+    --socket /run/empirehost/agent.sock \
+    --allow-user empirehost \
+    --socket-group empirehost \
+    --transfer-dir /var/lib/empirehost/transfer \
+    --backup-dir /var/lib/empirehost/backups
+# /run/empirehost is world-traversable; the socket itself is 0660 root:empirehost.
+RuntimeDirectory=empirehost
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=2
+# Give in-flight calls time to finish before systemd kills the agent.
+TimeoutStopSec=15min
+
+[Install]
+WantedBy=multi-user.target

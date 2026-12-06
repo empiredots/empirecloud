@@ -1,0 +1,11 @@
+; PHP {{.PHPVersion}} of account {{.User}}, run by empirehost-php{{.PHPTag}}@{{.User}}.service, with
+; a pool per website in {{.SectionDir}}/. Written by empirehostd; changes are overwritten.
+[global]
+pid = {{.RunDir}}/{{.Name}}.pid
+error_log = syslog
+syslog.ident = empirehost-{{.Name}}
+daemonize = no
+{{- if .Include}}
+
+include = {{.Include}}
+{{- end}}

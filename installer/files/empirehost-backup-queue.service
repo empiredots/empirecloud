@@ -1,0 +1,22 @@
+[Unit]
+Description=empirehost backup worker (automatic backups and their restores)
+After=network.target mariadb.service empirehostd.service
+Wants=empirehostd.service
+
+[Service]
+Type=simple
+User=empirehost
+Group=empirehost
+WorkingDirectory=/usr/local/empirehost/current/panel
+# Backups run here, one at a time, so a backup of hours never holds up the
+# tasks of the panel's own worker (empirehost-queue). Restarts hourly between
+# backups so it always runs the code of the current release.
+ExecStart=/usr/bin/php8.4 artisan queue:work --queue=backups --sleep=5 --max-time=3600
+Restart=always
+RestartSec=3
+# A backup running when the worker stops is reported as failed.
+KillSignal=SIGTERM
+TimeoutStopSec=15min
+
+[Install]
+WantedBy=multi-user.target

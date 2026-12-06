@@ -1,0 +1,4 @@
+# Account {{.User}} is suspended. Written by empirehostd; removed when the account
+# is unsuspended.
+default_type text/html;
+return 503 '{{template "unavailable-page"}}';

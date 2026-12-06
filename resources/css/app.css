@@ -1,0 +1,207 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * EmpireHost theme, after the design reference in docs/style: navy text, one
+ * strong blue, white cards with soft blue shadows on a pale blue page. Dark
+ * mode uses the navy palette of the sidebar asset sheet.
+ */
+@theme {
+    --font-sans:
+        'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --radius-2xl: calc(var(--radius) + 6px);
+    --radius-xl: calc(var(--radius) + 2px);
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --shadow-card: var(--card-shadow);
+    --shadow-brand: var(--brand-shadow);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    --background: #f4f7fd;
+    --foreground: #101b39;
+    --card: #ffffff;
+    --card-foreground: #101b39;
+    --popover: #ffffff;
+    --popover-foreground: #101b39;
+    --primary: #086cf0;
+    --primary-foreground: #ffffff;
+    --secondary: #eef4ff;
+    --secondary-foreground: #0a4fb0;
+    --muted: #eff3fa;
+    --muted-foreground: #52617f;
+    --accent: #eaf2ff;
+    --accent-foreground: #075fd3;
+    --destructive: #e5484d;
+    --destructive-foreground: #d13438;
+    --success: #08a95f;
+    --success-foreground: #067a45;
+    --warning: #f5a524;
+    --warning-foreground: #a35f00;
+    --border: #e2eaf7;
+    --input: #d9e3f3;
+    --ring: #1688ff;
+    --chart-1: #1688ff;
+    --chart-2: #9561f5;
+    --chart-3: #08b982;
+    --chart-4: #ff8a3d;
+    --chart-5: #f04444;
+    --radius: 0.875rem;
+    --card-shadow: 0 7px 20px rgb(36 77 139 / 0.07);
+    --brand-shadow: 0 8px 18px rgb(8 108 240 / 0.28);
+    --sidebar: #ffffff;
+    --sidebar-foreground: #101b39;
+    --sidebar-primary: #086cf0;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eef4ff;
+    --sidebar-accent-foreground: #086cf0;
+    --sidebar-border: #e2eaf7;
+    --sidebar-ring: #1688ff;
+}
+
+.dark {
+    --background: #09090b;
+    --foreground: #fafafa;
+    --card: #121215;
+    --card-foreground: #fafafa;
+    --popover: #121215;
+    --popover-foreground: #fafafa;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --secondary: #1c1c1f;
+    --secondary-foreground: #e4e4e7;
+    --muted: #18181b;
+    --muted-foreground: #a1a1aa;
+    --accent: #1f1f23;
+    --accent-foreground: #fafafa;
+    --destructive: #ef4444;
+    --destructive-foreground: #fca5a5;
+    --success: #22c55e;
+    --success-foreground: #86efac;
+    --warning: #f59e0b;
+    --warning-foreground: #fcd34d;
+    --border: #27272a;
+    --input: #2e2e33;
+    --ring: #3b82f6;
+    --chart-1: #3b82f6;
+    --chart-2: #a78bfa;
+    --chart-3: #34d399;
+    --chart-4: #fb923c;
+    --chart-5: #f87171;
+    --card-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+    --brand-shadow: 0 8px 20px rgb(59 130 246 / 0.28);
+    --sidebar: #0c0c0e;
+    --sidebar-foreground: #f4f4f5;
+    --sidebar-primary: #3b82f6;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1a1a1d;
+    --sidebar-accent-foreground: #fafafa;
+    --sidebar-border: #27272a;
+    --sidebar-ring: #3b82f6;
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground antialiased;
+    }
+}
+
+@layer components {
+    /* The soft sky of the reference: a pale glow behind the top of each page. */
+    .empirehost-page-bg {
+        background-image:
+            radial-gradient(
+                60rem 22rem at 85% -6rem,
+                rgb(22 136 255 / 0.13),
+                transparent 70%
+            ),
+            radial-gradient(
+                40rem 18rem at 10% -8rem,
+                rgb(149 97 245 / 0.06),
+                transparent 70%
+            );
+    }
+
+    .dark .empirehost-page-bg {
+        background-image: none;
+    }
+}
+
+/* The active navigation pill and primary call to action. A utility, so
+   variants such as data-[active=true]: can apply it. */
+@utility empirehost-brand-gradient {
+    background-image: linear-gradient(135deg, #1688ff 0%, #086cf0 100%);
+}
+
+/* Accent gradient on the default wordmark: cyan to blue to violet. */
+@utility empirehost-logo-gradient {
+    background-image: linear-gradient(
+        135deg,
+        #12c8ff 0%,
+        #1f6fff 55%,
+        #7a2cf5 100%
+    );
+}

@@ -1,0 +1,279 @@
+// Package actions registers every method the agent exposes. Each method
+// validates its own params; nothing here runs arbitrary commands.
+package actions
+
+import (
+	"context"
+	"encoding/json"
+
+	"empirehost/agent/internal/accountcmd"
+	"empirehost/agent/internal/apps"
+	"empirehost/agent/internal/bandwidth"
+	"empirehost/agent/internal/bfm"
+	"empirehost/agent/internal/cgroup"
+	"empirehost/agent/internal/clamav"
+	"empirehost/agent/internal/clock"
+	"empirehost/agent/internal/database"
+	"empirehost/agent/internal/dns"
+	"empirehost/agent/internal/files"
+	"empirehost/agent/internal/firewall"
+	"empirehost/agent/internal/jail"
+	"empirehost/agent/internal/mail"
+	"empirehost/agent/internal/mailqueue"
+	"empirehost/agent/internal/nodeapp"
+	"empirehost/agent/internal/panelport"
+	"empirehost/agent/internal/postgres"
+	"empirehost/agent/internal/procmon"
+	"empirehost/agent/internal/quota"
+	"empirehost/agent/internal/reconfigure"
+	"empirehost/agent/internal/redis"
+	"empirehost/agent/internal/rpc"
+	"empirehost/agent/internal/runner"
+	"empirehost/agent/internal/services"
+	"empirehost/agent/internal/sitelogs"
+	"empirehost/agent/internal/sysfiles"
+	"empirehost/agent/internal/sysinfo"
+	"empirehost/agent/internal/sysuser"
+	"empirehost/agent/internal/updater"
+	"empirehost/agent/internal/version"
+	"empirehost/agent/internal/waf"
+	"empirehost/agent/internal/webserver"
+	"empirehost/agent/internal/wordpress"
+)
+
+// Config is the agent's setup that methods need.
+type Config struct {
+	Files FilesConfig
+	// Backups is where the backups the panel makes of accounts are kept.
+	Backups BackupsConfig
+	// Services also runs the watchdog; nil makes one for real systemd.
+	Services *services.Manager
+	// Reconfigure runs setup.sh again, and PanelPort tries panel ports;
+	// empirehostd also watches them. nil makes them for the real server.
+	Reconfigure *reconfigure.Manager
+	PanelPort   *panelport.Manager
+	// Firewall manages the nftables firewall; empirehostd also watches its trial.
+	// nil makes one for the real server.
+	Firewall *firewall.Manager
+}
+
+// Register adds all agent methods to registry.
+func Register(registry *rpc.Registry, config Config) {
+	registry.Register("agent.ping", rpc.Method{Handler: ping})
+	registry.Register("system.info", rpc.Method{Handler: systemInfo})
+
+	web := webserver.New(webserver.DefaultConfig())
+	quotas := quota.New(quota.DefaultConfig())
+	databases := database.New(database.DefaultConfig())
+	postgresdbs := postgres.New(postgres.DefaultConfig())
+	jails := jail.New(jail.DefaultConfig())
+	limits := cgroup.New(cgroup.Config{UnitDir: "/etc/systemd/system", Root: "/sys/fs/cgroup", Run: runner.Run})
+	nodeapps := nodeapp.New(nodeapp.DefaultConfig())
+	caches := redis.New(redis.DefaultConfig())
+
+	for name, method := range accountMethods(sysuser.System{}, web, nodeapps, caches, quotas, databases, postgresdbs, jails, limits) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range resourceMethods(sysuser.System{}, limits) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range webMethods(sysuser.System{}, web) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range ionCubeMethods(newIonCube(), web.PHPVersions) {
+		registry.Register(name, method)
+	}
+
+	changer := config.Reconfigure
+	if changer == nil {
+		changer = reconfigure.New(reconfigure.DefaultConfig())
+	}
+
+	ports := config.PanelPort
+	if ports == nil {
+		ports = panelport.New(panelport.DefaultConfig())
+	}
+
+	for name, method := range systemMethods(web, clock.New(clock.DefaultConfig()), changer, ports, updater.New(updater.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range ftpMethods(sysuser.System{}, sysuser.System{}) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range cronMethods(sysuser.System{}) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range dnsMethods(dns.New(dns.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range usageMethods(bandwidth.New(bandwidth.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	helper := files.Runner{Executable: config.Files.Executable}
+	transfers := files.Transfers{Dir: config.Files.TransferDir, PanelUID: config.Files.PanelUID}
+
+	mailConfig := mail.DefaultConfig()
+	mailConfig.Remove = mail.RemoveWith(helper)
+	mailConfig.Write = mail.WriteWith(helper)
+
+	for name, method := range mailMethods(sysuser.System{}, mail.New(mailConfig), web) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range mailQueueMethods(mailqueue.New(mailqueue.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range fileMethods(sysuser.System{}, helper, transfers) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range databaseMethods(sysuser.System{}, databases, transfers, helper) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range redisMethods(sysuser.System{}, caches) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range nodeappMethods(sysuser.System{}, nodeapps) {
+		registry.Register(name, method)
+	}
+
+	// WP-CLI runs as the account, in its slice; the files of a site are
+	// handled by the files helper, as the account too, and a staging copy's
+	// database is loaded as the account's owner user.
+	sites := wordpress.New(wordpress.Config{
+		Commands:  accountcmd.New(accountcmd.DefaultConfig()),
+		Files:     helper,
+		Databases: databases,
+	})
+
+	for name, method := range wordpressMethods(sysuser.System{}, sites) {
+		registry.Register(name, method)
+	}
+
+	// Apps from recipes (Laravel) are made with Composer, as the account.
+	installer := apps.New(apps.Config{
+		Commands: accountcmd.New(accountcmd.DefaultConfig()),
+		Files:    helper,
+	})
+
+	for name, method := range appMethods(sysuser.System{}, installer) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range postgresMethods(sysuser.System{}, postgresdbs, transfers, helper) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range backupMethods(sysuser.System{}, helper, databases) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range serverBackupMethods(sysuser.System{}, helper, databases, transfers, config.Backups) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range systemBackupMethods(config.Backups, databases, transfers) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range remoteMethods(newRemoteStore(), config.Backups) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range sshMethods(sysuser.System{}, jails, helper) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range logMethods(sysuser.System{}, sitelogs.New(sitelogs.DefaultConfig()), transfers) {
+		registry.Register(name, method)
+	}
+
+	files := sysfiles.DefaultConfig()
+	files.PHPVersions = web.PHPVersions
+	files.Run = runner.Run
+	// Share the web server's lock so editing a custom Nginx or Apache file and
+	// applying a website never test or reload the server at the same moment.
+	files.Lock = web.ConfigLock()
+
+	for name, method := range configFileMethods(sysfiles.New(files)) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range loginMethods(web) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range networkMethods(defaultServerAddresses()) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range processMethods(sysuser.System{}, procmon.New(procmon.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	manager := config.Services
+	if manager == nil {
+		manager = services.New(services.DefaultConfig())
+	}
+
+	for name, method := range serviceMethods(manager) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range bfmMethods(bfm.New(bfm.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	fw := config.Firewall
+	if fw == nil {
+		fw = firewall.New(firewall.DefaultConfig())
+	}
+
+	for name, method := range firewallMethods(fw) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range clamavMethods(clamav.New(clamav.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+
+	for name, method := range wafMethods(waf.New(waf.DefaultConfig())) {
+		registry.Register(name, method)
+	}
+}
+
+// ping lets the panel and the installer check that the agent is up.
+func ping(_ context.Context, params json.RawMessage) (any, error) {
+	if err := rpc.DecodeParams(params, &struct{}{}); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"pong": true, "version": version.Version}, nil
+}
+
+// systemInfo reports host, CPU, memory, disk and uptime for the dashboard.
+func systemInfo(_ context.Context, params json.RawMessage) (any, error) {
+	if err := rpc.DecodeParams(params, &struct{}{}); err != nil {
+		return nil, err
+	}
+
+	info, err := sysinfo.Collect()
+	if err != nil {
+		return nil, rpc.Errorf(rpc.CodeActionFailed, "could not read system information: %v", err)
+	}
+
+	info.AgentVersion = version.Version
+
+	return info, nil
+}

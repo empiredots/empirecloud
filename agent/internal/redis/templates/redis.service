@@ -1,0 +1,27 @@
+# Per-account Redis cache; the instance name is the account username, e.g.
+# empirehost-redis@budi.service. Written by empirehostd; changes are overwritten.
+[Unit]
+Description=Redis cache of %i (empirehost)
+After=network.target
+ConditionPathExists={{.ConfDir}}/%i.conf
+# The Redis of a suspended account stays stopped, also after a reboot or a
+# re-provision; empirehostd starts it again when the account is unsuspended.
+ConditionPathExists=!{{.NginxDir}}/%i/suspended.inc
+
+[Service]
+Type=notify
+User=%i
+Group=%i
+# Counts against the account's CPU and memory limits, like its PHP pools.
+Slice=empirehost-%i.slice
+# As root, make the per-account socket directory (0700, owned by the account)
+# before dropping privileges; the shared parent stays root-owned and is only
+# traversable, so no account can reach another's socket.
+ExecStartPre=+/usr/bin/install -d -m 0755 -o root -g root /run/empirehost-redis
+ExecStartPre=+/usr/bin/install -d -m 0700 -o %i -g %i /run/empirehost-redis/%i
+ExecStart=/usr/bin/redis-server {{.ConfDir}}/%i.conf --supervised systemd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

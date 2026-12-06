@@ -1,0 +1,28 @@
+# PHP {{.PHPVersion}} pool of one empirehost account; the instance name is the
+# username, e.g. empirehost-php{{.PHPTag}}@budi.service. Written by empirehostd; changes are overwritten.
+[Unit]
+Description=PHP {{.PHPVersion}} FastCGI pool of %i (empirehost)
+After=network.target
+ConditionPathExists={{.PoolDir}}/%i.conf
+# The PHP of a suspended account stays stopped, also after a reboot.
+ConditionPathExists=!{{.NginxDir}}/%i/suspended.inc
+
+[Service]
+Type=notify
+# The account's CPU, memory, process and IO limits, when its package has
+# any, are set on this slice.
+Slice=empirehost-%i.slice
+{{- if .CustomPHPDir}}
+# The administrator's php.ini additions, after the system's.
+Environment=PHP_INI_SCAN_DIR=:{{.CustomPHPDir}}
+{{- end}}
+ExecStart={{.Binary}} --nodaemonize --fpm-config {{.PoolDir}}/%i.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+RuntimeDirectory={{.RuntimeDirectory}}
+# Other accounts' sockets live in the same directory.
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

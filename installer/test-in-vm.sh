@@ -1,0 +1,435 @@
+#!/usr/bin/env bash
+#
+# Install EmpireHost on a clean Ubuntu 24.04 server and check it end to end:
+#
+#   installer/test-in-vm.sh [--package FILE] [--keep] [--name NAME]
+#   installer/test-in-vm.sh --ssh root@HOST [--hostname NAME] [--admin-email EMAIL] [--package FILE]
+#
+# 1. setup.sh installs the panel on the clean server;
+# 2. the admin signs in to the panel and the dashboard shows the server's
+#    information from the agent;
+# 3. the agent's isolation test proves that accounts cannot read each
+#    other's files.
+#
+# To test by hand, use a fresh test VPS with --ssh (below). Without --ssh the
+# server is a new virtual machine made with Lima (https://lima-vm.io), as the
+# clean-install workflow does on GitHub's machines: from Ubuntu's cloud image,
+# in plain mode: no shared folders, no port forwards, nothing installed beyond
+# the image. An earlier machine of the same name is deleted first, so every
+# run starts clean. It is deleted again when everything passes, unless --keep
+# is given; after a failure it stays for a look (limactl shell --workdir / NAME).
+# Without public DNS it installs with --skip-dns-check (self-signed SSL).
+#
+# With --ssh the server is a fresh VPS reached as root with an SSH key: a full
+# install with the DNS checks (A and PTR of --hostname, default: the server's
+# own) and a real Let's Encrypt certificate, which the check then requires.
+# The VPS keeps the install; reinstall its OS before the next clean run.
+#
+# Without --package the release package is built from the working tree with
+# build-release.sh. Runs on macOS (bash 3.2) and Linux; Lima on Linux needs KVM.
+
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NAME="empirehost-test"
+PANEL_PORT=2222
+package=""
+keep=0
+ssh_target=""
+server_hostname=""
+admin_email=""
+
+usage() {
+    sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+    printf '\nFAILED: %s\n' "$*" >&2
+    exit 1
+}
+
+step() { printf '\n==> %s\n' "$*"; }
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --package)
+            [[ -n "${2:-}" ]] || die "--package needs a file"
+            package="$2"
+            shift 2
+            ;;
+        --name)
+            [[ "${2:-}" =~ ^[a-z][a-z0-9-]*$ ]] || die "--name needs a name of lowercase letters, digits and dashes"
+            NAME="$2"
+            shift 2
+            ;;
+        --ssh)
+            [[ "${2:-}" =~ ^root@[A-Za-z0-9.:-]+$ ]] || die "--ssh needs root@HOST"
+            ssh_target="$2"
+            shift 2
+            ;;
+        --hostname)
+            [[ "${2:-}" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || die "--hostname needs a fully qualified name"
+            server_hostname="$2"
+            shift 2
+            ;;
+        --admin-email)
+            [[ "${2:-}" == *@*.* ]] || die "--admin-email needs an email address"
+            admin_email="$2"
+            shift 2
+            ;;
+        --keep) keep=1; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) die "unknown option: $1 (see --help)" ;;
+    esac
+done
+
+ssh_options=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8)
+
+# Run a command on the server as root, and copy files into its work folder.
+if [[ -n "$ssh_target" ]]; then
+    remote_dir=/root/empirehost-test
+    as_root() { ssh "${ssh_options[@]}" "$ssh_target" "$(printf '%q ' "$@")"; }
+    copy_in() { scp -q "${ssh_options[@]}" "$@" "$ssh_target:$remote_dir/"; }
+else
+    command -v limactl >/dev/null || die "limactl not found: the VM mode is for CI; to test by hand use --ssh root@HOST with a fresh test VPS"
+    remote_dir=/tmp
+    as_root() { limactl shell --workdir / "$NAME" sudo "$@"; }
+    copy_in() { limactl copy "$@" "$NAME:$remote_dir/"; }
+fi
+
+work="$(mktemp -d)"
+passed=0
+vm_made=0
+
+finish() {
+    if ((vm_made)); then
+        if ((passed && !keep)); then
+            limactl delete --force "$NAME" >/dev/null 2>&1 || true
+        else
+            printf '\nThe VM is still there: limactl shell --workdir / %s (remove it with limactl delete --force %s)\n' "$NAME" "$NAME"
+        fi
+    fi
+    rm -rf "$work"
+}
+trap finish EXIT
+
+if [[ -n "$ssh_target" ]]; then
+    step "Checking $ssh_target"
+    server_arch="$(as_root uname -m)" || die "cannot reach $ssh_target as root with an SSH key"
+    as_root bash -c '. /etc/os-release && echo "    $PRETTY_NAME, $(nproc) CPU, $(free -m | awk "/^Mem:/ {print \$2}") MB RAM"'
+    # A server where an earlier setup.sh stopped partway may go on, as
+    # setup.sh itself allows; one with EmpireHost installed is no clean server.
+    if as_root test -e /etc/empirehost/installed; then
+        die "$ssh_target already has EmpireHost installed; reinstall its OS for a clean run"
+    fi
+    [[ -n "$server_hostname" ]] || server_hostname="$(as_root hostname -f)"
+else
+    server_arch="$(uname -m)"
+    server_hostname="${server_hostname:-server.empirehost-vm.test}"
+fi
+admin_email="${admin_email:-admin@$server_hostname}"
+
+case "$server_arch" in
+    x86_64 | amd64) arch=amd64 ;;
+    arm64 | aarch64) arch=arm64 ;;
+    *) die "unsupported architecture: $server_arch" ;;
+esac
+
+if [[ -z "$package" ]]; then
+    latest_tag="$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
+    version="${latest_tag#v}-vm.$(git -C "$ROOT" rev-parse --short HEAD)"
+    step "Building release $version"
+    "$ROOT/installer/build-release.sh" "$version"
+    package="$ROOT/dist/empirehost-$version-linux-$arch.tar.gz"
+fi
+[[ -f "$package" ]] || die "package not found: $package"
+[[ "$(basename "$package")" == *"-linux-$arch.tar.gz" ]] || die "$package is not for linux-$arch, the server's architecture"
+
+step "Building the isolation test for linux-$arch"
+make -C "$ROOT/agent" isolation ARCH="$arch" >/dev/null
+isolation_test="$ROOT/agent/bin/linux-$arch/isolation.test"
+
+if [[ -z "$ssh_target" ]]; then
+    step "Creating a clean Ubuntu 24.04 VM ($NAME)"
+    limactl delete --force "$NAME" >/dev/null 2>&1 || true
+    vm_made=1
+    limactl create --tty=false --plain --name "$NAME" --cpus 4 --memory 4 --disk 30 template:ubuntu-24.04 >/dev/null 2>&1 ||
+        die "limactl create failed (run it again without the redirect to see why)"
+    limactl start --tty=false "$NAME" >"$work/start.log" 2>&1 || {
+        tail -n 30 "$work/start.log" >&2
+        die "the VM did not start"
+    }
+    as_root grep '^PRETTY_NAME=' /etc/os-release
+fi
+
+# The check that runs on the server as root once EmpireHost is installed: it signs
+# the admin in with a fresh password (read from stdin, never on a command
+# line) and asks the dashboard for the server information it loads from the
+# agent. With verify_tls=1 the panel's certificate must be valid.
+cat >"$work/check.sh" <<'CHECK'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+server_hostname="$1"
+panel_port="$2"
+verify_tls="$3"
+EMPIREHOST_TEST_PASSWORD="$(cat)"
+export EMPIREHOST_TEST_PASSWORD
+
+getent hosts "$server_hostname" >/dev/null || printf '127.0.1.1 %s\n' "$server_hostname" >>/etc/hosts
+
+cd /usr/local/empirehost/current/panel
+runuser -u empirehost -- env HOME=/tmp php8.4 artisan empirehost:reset-password admin --password="$EMPIREHOST_TEST_PASSWORD" --no-ansi >/dev/null
+
+python3 - "$server_hostname" "$panel_port" "$verify_tls" <<'PY'
+import html, http.cookiejar, json, os, re, ssl, sys, urllib.parse, urllib.request
+
+host, port, verify_tls = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+base = f"https://{host}:{port}"
+tls = ssl.create_default_context()
+if not verify_tls:  # self-signed: the server has no public DNS
+    tls.check_hostname = False
+    tls.verify_mode = ssl.CERT_NONE
+jar = http.cookiejar.CookieJar()
+web = urllib.request.build_opener(urllib.request.HTTPSHandler(context=tls), urllib.request.HTTPCookieProcessor(jar))
+
+
+def xsrf():
+    return urllib.parse.unquote(next(c.value for c in jar if c.name == "XSRF-TOKEN"))
+
+
+def page_of(body):
+    found = re.search(r'<script data-page="app" type="application/json">(.*?)</script>', body, re.S)
+    if found:
+        return json.loads(found.group(1))
+    found = re.search(r'data-page="([^"]*)"', body)
+    if found:
+        return json.loads(html.unescape(found.group(1)))
+    sys.exit("the response has no Inertia page")
+
+
+web.open(base + "/login", timeout=30).read()
+if verify_tls:
+    print(f"    {base}: certificate valid for {host}")
+form = urllib.parse.urlencode({"username": "admin", "password": os.environ["EMPIREHOST_TEST_PASSWORD"]}).encode()
+response = web.open(urllib.request.Request(base + "/login", data=form, headers={"X-XSRF-TOKEN": xsrf()}), timeout=30)
+page = page_of(response.read().decode())
+if page["component"] != "dashboard":
+    sys.exit(f"signing in led to {response.geturl()} ({page['component']}), not the dashboard")
+print(f"    admin signed in: {response.geturl()}")
+
+partial = urllib.request.Request(base + "/dashboard", headers={
+    "X-Inertia": "true",
+    "X-Inertia-Version": page.get("version") or "",
+    "X-Inertia-Partial-Component": "dashboard",
+    "X-Inertia-Partial-Data": "systemInfo",
+    "X-Requested-With": "XMLHttpRequest",
+    "X-XSRF-TOKEN": xsrf(),
+})
+info = json.loads(web.open(partial, timeout=60).read())["props"]["systemInfo"]
+if info.get("error") or not info.get("data"):
+    sys.exit(f"the dashboard has no server information: {info}")
+data = info["data"]
+print(f"    dashboard, from the agent: {data['hostname']}, {data['os']['name']} {data['os']['version']}, "
+      f"{data['cpu']['cores']} CPU, {data['memory']['total_mb']} MB RAM, agent {data['agent_version']}")
+PY
+CHECK
+
+as_root mkdir -p "$remote_dir"
+# The package's .sha256 goes along, so setup.sh verifies it as on a real install.
+files=("$package")
+[[ -f "$package.sha256" ]] && files+=("$package.sha256")
+copy_in "${files[@]}" "$ROOT/installer/setup.sh" "$isolation_test" "$work/check.sh" ||
+    die "copying the files to the server failed"
+as_root chmod 0755 "$remote_dir/isolation.test"
+
+setup_options=(--package "$remote_dir/$(basename "$package")" --hostname "$server_hostname" --admin-email "$admin_email" --yes)
+verify_tls=1
+if [[ -z "$ssh_target" ]]; then
+    setup_options+=(--skip-dns-check)
+    verify_tls=0
+fi
+
+step "Installing EmpireHost with setup.sh on $server_hostname"
+# The admin password setup.sh shows once is left out of the output.
+if ! as_root bash "$remote_dir/setup.sh" "${setup_options[@]}" 2>&1 |
+    grep --line-buffered -v 'Password *:'; then
+    die "setup.sh failed on a clean server"
+fi
+
+step "Signing in as admin and loading the dashboard"
+password="Vm!7$(openssl rand -hex 12)"
+printf '%s' "$password" | as_root bash "$remote_dir/check.sh" "$server_hostname" "$PANEL_PORT" "$verify_tls" ||
+    die "the admin could not sign in, or the dashboard has no information from the agent"
+
+step "Isolation test: accounts cannot read each other's files"
+as_root "$remote_dir/isolation.test" -test.v 2>&1 | tail -n 25
+[[ "${PIPESTATUS[0]}" -eq 0 ]] || die "the isolation test failed"
+
+# A migrated app on SQLite (Laravel's default database) needs the pdo_sqlite
+# driver; without php<ver>-sqlite3 it fails with "could not find driver".
+step "Site PHP has the SQLite driver"
+as_root php8.4 -m 2>/dev/null | grep -qx pdo_sqlite ||
+    die "pdo_sqlite is not loaded in PHP 8.4 (php8.4-sqlite3 missing)"
+
+# Nginx runs as its own user so the customer Apache (www-data) cannot reach the
+# panel, phpMyAdmin and webmail PHP-FPM sockets (group empirehost-nginx).
+step "Web front end is isolated (Nginx user, panel sockets out of Apache's reach)"
+as_root bash -c '
+set -e
+nginx_user=$(ps -o user= -C nginx | grep -v "^root" | sort -u | head -n1)
+[ "$nginx_user" = empirehost-nginx ] || { echo "Nginx workers run as ${nginx_user:-?}, not empirehost-nginx"; exit 1; }
+apache_user=$(ps -o user= -C apache2 | grep -v "^root" | sort -u | head -n1)
+[ "$apache_user" = www-data ] || { echo "Apache runs as ${apache_user:-?}, not www-data"; exit 1; }
+for s in /run/php/empirehost.sock /run/php/empirehost-phpmyadmin.sock /run/php/empirehost-webmail.sock; do
+    grp=$(stat -c %G "$s")
+    [ "$grp" = empirehost-nginx ] || { echo "$s group is $grp, not empirehost-nginx"; exit 1; }
+    if runuser -u www-data -- test -w "$s"; then echo "www-data can reach $s"; exit 1; fi
+done
+echo "    Nginx=empirehost-nginx, Apache=www-data; panel sockets group empirehost-nginx"
+' || die "the web front end is not isolated as expected"
+
+# Nginx must be able to bind a website's extra IP before that address is back on
+# an interface (after a reboot it can start before empirehostd re-adds the IPs).
+step "Nginx may bind website IPs before they are up (ip_nonlocal_bind)"
+as_root bash -c '
+set -e
+[ "$(sysctl -n net.ipv4.ip_nonlocal_bind)" = 1 ] || { echo "net.ipv4.ip_nonlocal_bind is $(sysctl -n net.ipv4.ip_nonlocal_bind), not 1"; exit 1; }
+echo "    net.ipv4.ip_nonlocal_bind = 1"
+' || die "ip_nonlocal_bind is not set after install"
+
+# fail2ban must be running with its login jails loaded (a bad jail config would
+# keep it from starting).
+step "fail2ban is running with the login jails"
+as_root bash -c '
+set -e
+systemctl is-active --quiet fail2ban || { echo "fail2ban is not active"; exit 1; }
+systemctl is-active --quiet postgresql || { echo "postgresql is not active"; exit 1; }
+sudo -u postgres psql -tAc "SHOW password_encryption" | grep -qx scram-sha-256 || { echo "postgresql is not using scram-sha-256"; exit 1; }
+jails=$(fail2ban-client status | sed -n "s/.*Jail list:[[:space:]]*//p")
+for jail in sshd dovecot postfix-sasl pure-ftpd empirehost-panel wordpress-hard; do
+    printf "%s" "$jails" | tr ", " "\n\n" | grep -qx "$jail" || { echo "jail $jail is not active (have: $jails)"; exit 1; }
+done
+# The panel jail reads a log file that must exist, and its filter must match
+# the exact line the panel writes for a failed login.
+test -f /var/lib/empirehost/storage/logs/auth.log || { echo "panel auth.log is missing"; exit 1; }
+sample="[2026-01-02 03:04:05] Failed panel login for \"admin\" from 203.0.113.7"
+fail2ban-regex "$sample" /etc/fail2ban/filter.d/empirehost-panel.conf | grep -qE "[1-9][0-9]* matched" \
+    || { echo "the empirehost-panel filter did not match the panel log line"; exit 1; }
+# The WordPress jail reads the sign-ins every website logs (Nginx picks them
+# out with $empirehost_wordpress_login); its filter counts a failed sign-in (200),
+# never a good one (302).
+test -f /var/log/empirehost/wordpress-login.log || { echo "wordpress-login.log is missing"; exit 1; }
+nginx -T 2>/dev/null | grep -q "empirehost_wordpress_login" || { echo "nginx has no \$empirehost_wordpress_login map"; exit 1; }
+wp_log=$(mktemp)
+printf "%s\n" \
+    "203.0.113.7 - - [01/Dec/2026:03:04:05 +0700] \"POST /wp-login.php HTTP/1.1\" 200 4521 \"-\" \"Mozilla/5.0\"" \
+    "203.0.113.7 - - [01/Dec/2026:03:04:06 +0700] \"POST /xmlrpc.php HTTP/1.1\" 200 412 \"-\" \"curl/8.5\"" \
+    "203.0.113.8 - - [01/Dec/2026:03:04:07 +0700] \"POST /wp-login.php HTTP/1.1\" 302 0 \"-\" \"Mozilla/5.0\"" >"$wp_log"
+fail2ban-regex "$wp_log" /etc/fail2ban/filter.d/empirehost-wordpress.conf | grep -qE "Lines: 3 lines, 0 ignored, 2 matched" \
+    || { echo "the empirehost-wordpress filter did not match exactly the failed sign-ins"; fail2ban-regex "$wp_log" /etc/fail2ban/filter.d/empirehost-wordpress.conf; exit 1; }
+rm -f "$wp_log"
+# These two jails watch services whose systemd unit and journal fields differ
+# from the stock jails names, so their journalmatch must be overridden or they
+# silently see nothing. pure-ftpd runs as pure-ftpd-mysql; postfix smtpd runs
+# under postfix@-.service.
+fail2ban-client get pure-ftpd journalmatch | grep -q "SYSLOG_IDENTIFIER=pure-ftpd" \
+    || { echo "the pure-ftpd jail does not match the pure-ftpd syslog identifier"; exit 1; }
+fail2ban-client get postfix-sasl journalmatch | grep -q "postfix@-.service" \
+    || { echo "the postfix-sasl jail does not match the postfix@-.service unit"; exit 1; }
+echo "    fail2ban active; jails: $jails"
+' || die "fail2ban is not set up as expected"
+
+# Node.js 22 LTS is installed for accounts' Node.js apps, and the http-level
+# WebSocket upgrade map the per-domain vhosts rely on is present.
+step "Node.js 22 is installed and the WebSocket upgrade map is present"
+as_root bash -c '
+set -e
+command -v node >/dev/null || { echo "node is not installed"; exit 1; }
+major=$(node --version | sed -E "s/^v([0-9]+).*/\1/")
+[ "$major" = "22" ] || { echo "expected Node.js 22, got $(node --version)"; exit 1; }
+grep -q "map \$http_upgrade \$connection_upgrade" /etc/nginx/conf.d/empirehost-sites.conf \
+    || { echo "the \$connection_upgrade map is missing from empirehost-sites.conf"; exit 1; }
+echo "    node $(node --version); connection_upgrade map present"
+' || die "Node.js is not set up as expected"
+
+# Composer is installed for accounts in /usr/local/bin, which every account's
+# jail mounts read-only. It is run as an account runs it, by its own name, so
+# its "#!/usr/bin/env php" line has to find PHP.
+step "Composer is installed for hosting accounts"
+as_root bash -c '
+set -e
+[ -x /usr/local/bin/composer ] || { echo "composer is not installed in /usr/local/bin"; exit 1; }
+version=$(COMPOSER_ALLOW_SUPERUSER=1 /usr/local/bin/composer --version --no-interaction 2>/dev/null | head -n 1)
+case "$version" in
+    "Composer version 2."*) ;;
+    *) echo "composer does not run as expected: ${version:-no output}"; exit 1 ;;
+esac
+echo "    $version"
+' || die "Composer is not set up as expected"
+
+# WP-CLI is installed in /usr/local/bin too, for the panel's WordPress manager
+# (which runs it as each account with the domain's PHP) and for accounts over
+# SSH. It must be the release setup.sh pins.
+step "WP-CLI is installed for the WordPress manager"
+as_root bash -c '
+set -e
+[ -x /usr/local/bin/wp ] || { echo "wp is not installed in /usr/local/bin"; exit 1; }
+pinned=$(sed -n "s/^readonly WP_CLI_VERSION=\"\(.*\)\"$/\1/p" /usr/local/empirehost/current/setup.sh 2>/dev/null || true)
+version=$(/usr/bin/php8.4 /usr/local/bin/wp --version --allow-root 2>/dev/null | head -n 1)
+case "$version" in
+    "WP-CLI 2."*) ;;
+    *) echo "wp does not run as expected: ${version:-no output}"; exit 1 ;;
+esac
+if [ -n "$pinned" ] && [ "$version" != "WP-CLI $pinned" ]; then
+    echo "wp is $version, setup.sh pins $pinned"
+    exit 1
+fi
+echo "    $version"
+' || die "WP-CLI is not set up as expected"
+
+# nftables is installed, but the managed firewall is off on a fresh install:
+# no inet empirehost table exists until the admin turns it on from the panel.
+step "nftables is installed and the managed firewall is off by default"
+as_root bash -c '
+set -e
+command -v nft >/dev/null || { echo "nft is not installed"; exit 1; }
+if nft list table inet empirehost >/dev/null 2>&1; then
+    echo "the managed firewall (inet empirehost) should be off on a fresh install"
+    exit 1
+fi
+echo "    nft installed; inet empirehost absent (firewall off)"
+' || die "the firewall default is not as expected"
+
+# A library update must never restart the network: once, needrestart
+# restarted systemd-networkd after an openssl update, and it dropped a route
+# that was not in its configuration and cut the server off. Give libssl and
+# libcrypto new inodes as an update does, and let needrestart restart what
+# still runs the old ones: nginx must restart, systemd-networkd must not.
+# Last, as it restarts most services.
+step "a library update restarts services but not the network"
+as_root bash -c '
+set -e
+test -f /etc/needrestart/conf.d/empirehost.conf || { echo "/etc/needrestart/conf.d/empirehost.conf is missing"; exit 1; }
+if ! command -v needrestart >/dev/null; then
+    echo "    needrestart is not installed; skipped"
+    exit 0
+fi
+network_pid=$(systemctl show -p MainPID --value systemd-networkd)
+nginx_pid=$(systemctl show -p MainPID --value nginx)
+for lib in /usr/lib/*-linux-gnu/libssl.so.3 /usr/lib/*-linux-gnu/libcrypto.so.3; do
+    cp -p "$lib" "$lib.empirehost-test"
+    mv -f "$lib.empirehost-test" "$lib"
+done
+out=$(needrestart -r a 2>&1) || { echo "$out"; exit 1; }
+printf "%s\n" "$out" | sed -n "/Service restarts being deferred/,/^\$/p" | grep -q "systemd-networkd.service" \
+    || { echo "needrestart did not defer systemd-networkd:"; echo "$out"; exit 1; }
+[ "$(systemctl show -p MainPID --value systemd-networkd)" = "$network_pid" ] || { echo "systemd-networkd was restarted"; exit 1; }
+[ "$(systemctl show -p MainPID --value nginx)" != "$nginx_pid" ] || { echo "nginx was not restarted, so needrestart did nothing:"; echo "$out"; exit 1; }
+for service in nginx php8.4-fpm mariadb; do
+    systemctl is-active --quiet "$service" || { echo "$service did not come back after the restart"; exit 1; }
+done
+echo "    nginx restarted; systemd-networkd deferred"
+' || die "a library update would restart the network"
+
+passed=1
+step "Passed: a clean install works end to end"
