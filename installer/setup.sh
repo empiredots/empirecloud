@@ -484,6 +484,68 @@ normalize_ipv6() {
     python3 -c 'import ipaddress, sys; print(ipaddress.ip_address(sys.argv[1]).compressed)' "$1" 2>/dev/null || true
 }
 
+# release_download_tag prints the GitHub tag for a published release that
+# includes empirehost-<version>-linux-<arch>.tar.gz, trying v<version> and
+# <version> (tags are not always prefixed with v).
+release_download_tag() {
+    local wanted="$1"
+    RELEASE_REPO="$RELEASE_REPO" GITHUB_WANTED="$wanted" RELEASE_ARCH="$arch" python3 -c '
+import json, os, urllib.error, urllib.request
+
+repo = os.environ["RELEASE_REPO"]
+wanted = os.environ["GITHUB_WANTED"]
+arch = os.environ["RELEASE_ARCH"]
+asset = f"empirehost-{wanted}-linux-{arch}.tar.gz"
+headers = {"Accept": "application/vnd.github+json", "User-Agent": "empirehost-setup.sh"}
+
+for tag in (f"v{wanted}", wanted):
+    url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            continue
+        raise SystemExit(1)
+    except Exception:
+        raise SystemExit(1)
+    if data.get("draft") or not data.get("published_at"):
+        continue
+    for entry in data.get("assets") or []:
+        if entry.get("name") == asset:
+            print(tag)
+            raise SystemExit(0)
+raise SystemExit(1)
+'
+}
+
+# When setup.sh is run from a git checkout, use dist/ if a matching package
+# was built locally (installer/build-release.sh).
+local_dist_package() {
+    local wanted="$1" script_dir repo_root pkg
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    [[ "$(basename "$script_dir")" == installer ]] || return 1
+    repo_root="$(cd "$script_dir/.." && pwd)"
+    pkg="$repo_root/dist/empirehost-$wanted-linux-$arch.tar.gz"
+    [[ -f "$pkg" ]] || return 1
+    printf '%s' "$pkg"
+}
+
+release_package_unavailable_message() {
+    local wanted="$1"
+    cat <<EOF
+no published release package empirehost-$wanted-linux-$arch.tar.gz on github.com/$RELEASE_REPO.
+
+Publish one by pushing a version tag (for example v$wanted or $wanted) so the release workflow runs, or build on a machine with the toolchain and install from the file:
+
+  installer/build-release.sh $wanted
+  bash setup.sh --package dist/empirehost-$wanted-linux-$arch.tar.gz --admin-email ...
+
+If you already built the package on this server from a git clone, dist/ is picked up automatically on the next run.
+EOF
+}
+
 # Without --package or --release-url, install from GitHub releases: the
 # version given with --version, the version this setup.sh was released with,
 # or else the latest release.
@@ -501,7 +563,19 @@ resolve_github_release() {
     # Known before anything is installed: refuse an older release right away.
     guard_downgrade "$wanted"
 
-    release_url="https://github.com/$RELEASE_REPO/releases/download/v$wanted/empirehost-$wanted-linux-$arch.tar.gz"
+    local tag local_pkg
+    if tag="$(release_download_tag "$wanted")"; then
+        release_url="https://github.com/$RELEASE_REPO/releases/download/$tag/empirehost-$wanted-linux-$arch.tar.gz"
+        return
+    fi
+
+    if local_pkg="$(local_dist_package "$wanted")"; then
+        info "Using local package $local_pkg (not on GitHub yet)"
+        package_file="$local_pkg"
+        return
+    fi
+
+    die "$(release_package_unavailable_message "$wanted")"
 }
 
 # release_older_than reports success when release $1 is older than release $2,
@@ -1791,7 +1865,8 @@ fetch_release() {
         sig_file="$checksum_file.asc"
         require_sig=1
         info "Downloading $release_url"
-        curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$tarball" "$release_url"
+        curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$tarball" "$release_url" ||
+            die "could not download $release_url (HTTP error or missing file). $(release_package_unavailable_message "${version:-${requested_version:-$EMPIREHOST_VERSION}}")"
         curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$checksum_file" "$release_url.sha256" ||
             die "could not download checksum $release_url.sha256"
         # Best-effort download; when a signing key is embedded its absence is
