@@ -28,8 +28,8 @@ not_older() {
 
 older 0.0.0 0.0.1
 not_older 0.0.1 0.0.1
-not_older 0.0.8 0.0.1      # early EmpireCloud releases must not compare against 0.7.x
-not_older 0.0.8 0.7.2      # sort -V orders 0.0.8 before 0.7.2; cron guard uses 0.0.1
+not_older 0.0.8 0.0.1      # cron-scope guard compares to CRON_SCOPE_SINCE (0.0.1), not 0.7.2
+older 0.0.8 0.7.2         # sort -V: 0.0.8 < 0.7.2 — why CRON_SCOPE_SINCE must stay on the 0.0.x line
 older 0.7.1 0.7.2
 older 0.6.0 0.7.2
 older 0.7.1-dev 0.7.2      # the -suffix on the base 0.7.1 is still older
