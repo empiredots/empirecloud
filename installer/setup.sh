@@ -24,7 +24,7 @@ readonly PHP_BIN="/usr/bin/php$PHP_VERSION"
 # add_php_repository) unless --php-versions or
 # an earlier install says otherwise, and the packages each one gets. A
 # package a version does not have (8.5 has opcache built in) is skipped.
-readonly DEFAULT_SITE_PHP_VERSIONS="7.4 8.0 8.1 8.2 8.3 8.4 8.5"
+readonly DEFAULT_SITE_PHP_VERSIONS="8.3 8.4 8.5"
 # How many release trees to keep under releases/ (the active one and one
 # previous); older trees are removed after a successful install (prune_releases).
 readonly RELEASES_KEEP=2
@@ -232,9 +232,8 @@ Other:
   --hostname NAME       server hostname (default: output of `hostname -f`)
   --public-ip IP        public IP when behind NAT (default: detected)
   --skip-dns-check      skip A record & PTR checks (testing only; SSL will be self-signed)
-  --php-versions LIST   PHP versions for websites, e.g. "8.2 8.3 8.4" (first install default:
-                        7.4 8.0 8.1 8.2 8.3 8.4 8.5); 8.4 is always included, and installed
-                        versions are never removed
+  --php-versions LIST   PHP versions for websites, e.g. "8.3 8.4" (first install default:
+                        8.3 8.4 8.5); 8.4 is always included, and installed versions are never removed
   --panel-port PORT     panel port (default: 2222, or previously chosen port);
                         1024-65535, not another service port on this server
   --allow-downgrade     allow installing an older version than the installed release
@@ -985,7 +984,7 @@ apt_update() {
     die "step failed: apt-get update (see $INSTALL_LOG)"
 }
 
-# PHP for the panel and the websites (7.4 to 8.5) is not in Ubuntu 24.04,
+# PHP for the panel and the websites (multiple versions via Sury) is not in Ubuntu 24.04,
 # which has 8.3 only. Ondřej Surý builds it for Ubuntu and publishes the same
 # packages in two places: his own repository, packages.sury.org, and the
 # ondrej/php PPA on Launchpad. A new server takes packages.sury.org, or the
