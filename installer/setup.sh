@@ -1513,14 +1513,46 @@ sync_panel_ssl_permissions() {
 apply_openresty_config() {
     quietly openresty -t
     if systemctl is-active --quiet openresty; then
-        quietly systemctl reload-or-restart openresty
+        if ! quietly systemctl reload openresty; then
+            quietly systemctl restart openresty
+        fi
     else
         quietly systemctl start openresty
     fi
 }
 
+openresty_service_die() {
+    die "OpenResty service failed (see: journalctl -u openresty -n 80 and $INSTALL_LOG)"
+}
+
+# Reload cannot open new listen sockets or apply a changed "user" directive; use
+# this when the panel port must be bound.
+restart_openresty() {
+    quietly openresty -t
+    if systemctl restart openresty >>"$INSTALL_LOG" 2>&1; then
+        return 0
+    fi
+    openresty_service_die
+}
+
+openresty_panel_port_die() {
+    local listeners nginx_err nginx_err_path=""
+    listeners="$(ss -ltnp 2>/dev/null | grep -E ':('"80|443|$PANEL_PORT"')([^0-9]|$)' || true)"
+    for nginx_err in /var/log/nginx/error.log /usr/local/openresty/nginx/logs/error.log /var/log/openresty/error.log; do
+        if [[ -s "$nginx_err" ]]; then
+            nginx_err_path="$nginx_err"
+            nginx_err="$(tail -n 15 "$nginx_err")"
+            break
+        fi
+    done
+    die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty -n 80, openresty -t, ls -la $CONFIG_DIR/ssl/, $LOG_DIR/panel-error.log). Current listeners: ${listeners:-none}.${nginx_err_path:+
+$nginx_err_path:
+$nginx_err}"
+}
+
 tcp_port_open() {
-    ss -ltnH "sport = :$1" 2>/dev/null | grep -q .
+    ss -ltnH "sport = :$1" 2>/dev/null | grep -q . && return 0
+    ss -ltnH 2>/dev/null | grep -qE ":$1([^0-9]|$)"
 }
 
 wait_for_tcp_port() {
@@ -1534,9 +1566,8 @@ wait_for_tcp_port() {
 
 require_panel_listener() {
     sync_panel_ssl_permissions
-    apply_openresty_config
-    wait_for_tcp_port "$PANEL_PORT" ||
-        die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty -n 80, openresty -t, ls -la $CONFIG_DIR/ssl/)"
+    restart_openresty
+    wait_for_tcp_port "$PANEL_PORT" || openresty_panel_port_die
 }
 
 # needrestart's rules for the network services. After apt updates a library,
@@ -2545,7 +2576,83 @@ configure_acme_site() {
     rm -f /etc/openresty/sites-enabled/default
 
     apply_openresty_config
+    ensure_acme_challenge_dir
     info "http://$server_hostname redirects to the panel; also used for Let's Encrypt validation"
+}
+
+ensure_acme_challenge_dir() {
+    install -d -m 0755 -o root -g root "$ACME_DIR/.well-known/acme-challenge"
+}
+
+# Returns 0 when OpenResty serves a probe file from the ACME webroot on port 80.
+http01_local_challenge_ok() {
+    ensure_acme_challenge_dir
+
+    local token="empirehost-http01-preflight"
+    local rel=".well-known/acme-challenge/$token"
+    local path="$ACME_DIR/$rel"
+
+    printf 'empirehost-http01-check\n' >"$path"
+    chmod 0644 "$path"
+
+    local code
+    code=$(curl -fsS -o /dev/null -w '%{http_code}' --connect-timeout 5 \
+        -H "Host: $server_hostname" "http://127.0.0.1/$rel" 2>/dev/null || echo 000)
+    rm -f "$path"
+    [[ "$code" == 200 ]]
+}
+
+warn_le_certificate_failure() {
+    local excerpt line
+    excerpt="$(grep -E '^(Problem|Detail|  Detail|  Domain:|  Type:|  Url:|Error|Some challenges|Certbot failed|Unable to|Timeout)' "$INSTALL_LOG" 2>/dev/null | tail -n 10)"
+
+    if ! tcp_port_open 80; then
+        warn "Let's Encrypt failed: nothing is listening on TCP port 80 on this server (ss -ltnp sport = :80)."
+    elif ! http01_local_challenge_ok; then
+        warn "Let's Encrypt failed: port 80 is open but http://$server_hostname/.well-known/acme-challenge/ is not served from $ACME_DIR (check /etc/openresty/sites-enabled/empirehost-hostname.conf and journalctl -u openresty)."
+    else
+        warn "Let's Encrypt could not validate $server_hostname over HTTP-01. Port 80 and the challenge path work on this server; check certbot details below and any upstream firewall, CDN proxy, or AAAA/CAA DNS records."
+    fi
+
+    if [[ -n "$excerpt" ]]; then
+        warn "Certbot reported:"
+        while IFS= read -r line; do
+            [[ -n "$line" ]] && warn "  $line"
+        done <<<"$excerpt"
+    fi
+    warn "Full log: $INSTALL_LOG"
+}
+
+apply_le_panel_certs() {
+    local key="$CONFIG_DIR/ssl/panel.key" cert="$CONFIG_DIR/ssl/panel.crt"
+    local live="/etc/letsencrypt/live/$server_hostname"
+
+    ln -sfn "$live/fullchain.pem" "$cert"
+    ln -sfn "$live/privkey.pem" "$key"
+    ssl_status="letsencrypt"
+    sync_panel_ssl_permissions
+    info "Let's Encrypt certificate active until $(cert_expiry "$live/fullchain.pem"), renewed automatically"
+    apply_openresty_config
+}
+
+retry_le_certificate_after_web() {
+    [[ "$ssl_status" == letsencrypt ]] && return 0
+    ((skip_dns_check != 0)) && return 0
+
+    step "Retrying Let's Encrypt after web server configuration"
+
+    if issue_certificate; then
+        apply_le_panel_certs
+
+        if [[ -n "$previous_hostname" && "$previous_hostname" != "$server_hostname" &&
+            -d "/etc/letsencrypt/live/$previous_hostname" ]]; then
+            if certbot delete --cert-name "$previous_hostname" --non-interactive >>"$INSTALL_LOG" 2>&1; then
+                info "Old hostname certificate ($previous_hostname) removed"
+            else
+                warn "could not delete old certificate $previous_hostname; remove with: certbot delete --cert-name $previous_hostname"
+            fi
+        fi
+    fi
 }
 
 # Get (or renew) the hostname certificate from Let's Encrypt through the port
@@ -2560,17 +2667,30 @@ issue_certificate() {
         return 0
     fi
 
+    ensure_acme_challenge_dir
+    apply_openresty_config
+    wait_for_tcp_port 80 || {
+        warn "Let's Encrypt skipped: port 80 is not listening yet"
+        return 1
+    }
+
+    if ! http01_local_challenge_ok; then
+        warn "Let's Encrypt skipped: HTTP-01 preflight failed on 127.0.0.1 (OpenResty must serve $ACME_DIR on port 80 before certbot runs)"
+        return 1
+    fi
+
     local account=(--register-unsafely-without-email)
     if [[ -n "$admin_email" ]]; then
         account=(--email "$admin_email" --no-eff-email)
     fi
 
     if certbot certonly --webroot -w "$ACME_DIR" -d "$server_hostname" \
-        --non-interactive --agree-tos --keep-until-expiring "${account[@]}" >>"$INSTALL_LOG" 2>&1; then
+        --non-interactive --agree-tos --keep-until-expiring --preferred-challenges http \
+        "${account[@]}" >>"$INSTALL_LOG" 2>&1; then
         return 0
     fi
 
-    warn "Let's Encrypt failed to issue a certificate (see $INSTALL_LOG); ensure port 80 is open from the internet"
+    warn_le_certificate_failure
     return 1
 }
 
@@ -2612,11 +2732,7 @@ configure_ssl() {
     install_renewal_hook
 
     if ((skip_dns_check == 0)) && issue_certificate; then
-        ln -sfn "$live/fullchain.pem" "$cert"
-        ln -sfn "$live/privkey.pem" "$key"
-
-        ssl_status="letsencrypt"
-        info "Let's Encrypt certificate active until $(cert_expiry "$live/fullchain.pem"), renewed automatically"
+        apply_le_panel_certs
 
         # certbot.timer would keep renewing the old hostname's certificate,
         # and fail once its DNS is gone.
@@ -2628,7 +2744,6 @@ configure_ssl() {
                 warn "could not delete old certificate $previous_hostname; remove with: certbot delete --cert-name $previous_hostname"
             fi
         fi
-        sync_panel_ssl_permissions
         return
     fi
 
@@ -3878,6 +3993,7 @@ CONF
     # Starts Apache on a fresh install; applies config changes on a re-run.
     quietly systemctl reload-or-restart apache2
     require_panel_listener
+    retry_le_certificate_after_web
     info "Apache listens only on 127.0.0.1:8080 and 8444 (TLS), behind OpenResty"
 }
 
