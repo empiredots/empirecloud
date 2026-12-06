@@ -72,6 +72,7 @@ class CreateAdminCommand extends Command
                 'role' => Role::Admin,
                 'status' => AccountStatus::Active,
                 'email_verified_at' => now(),
+                'locale' => 'en',
             ])->save();
 
             $audit->record('account.created', $admin, ['role' => Role::Admin->value, 'via' => 'cli']);

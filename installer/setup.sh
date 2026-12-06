@@ -429,7 +429,7 @@ artisan() {
     (
         umask 027
         cd "$release_dir/panel"
-        runuser -u "$PANEL_USER" -- "$PHP_BIN" artisan "$@" --no-interaction
+        runuser -u "$PANEL_USER" -- env HOME="$DATA_DIR" "$PHP_BIN" artisan "$@" --no-interaction
     )
 }
 
@@ -2252,12 +2252,7 @@ configure_mail() {
 
 # English default for the panel UI (Server settings > locale and new sessions).
 set_default_panel_locale() {
-    quietly artisan tinker --execute="
-        \App\Models\Setting::query()->updateOrCreate(
-            ['key' => 'panel.locale'],
-            ['value' => 'en']
-        );
-    "
+    quietly artisan empirehost:install-defaults
 }
 
 prepare_panel() {
@@ -2408,10 +2403,6 @@ create_admin() {
     admin_password="$(printf '%s\n' "$output" |
         awk 'found && NF {print; exit} /Generated password \(shown only once\):/ {found = 1}' | tr -d '[:space:]')"
     [[ -n "$admin_password" ]] || die "could not read first admin password; set a new one with: empirehost reset-password $admin_user"
-
-    quietly artisan tinker --execute="
-        \App\Models\User::query()->where('username', '$admin_user')->update(['locale' => 'en']);
-    "
 
     touch "$CONFIG_DIR/admin-created"
     info "Admin \"$admin_user\" created"
