@@ -1575,10 +1575,25 @@ sync_empirehost_php_fpm_sockets() {
     done
 }
 
+openresty_worker_pid() {
+    local pid
+    while IFS= read -r pid; do
+        [[ -n "$pid" && -r "/proc/$pid/status" ]] || continue
+        if tr '\0' ' ' </proc/"$pid"/cmdline 2>/dev/null | grep -qE '(openresty|nginx): worker'; then
+            printf '%s\n' "$pid"
+            return 0
+        fi
+    done < <(pgrep -f 'nginx: worker process|openresty: worker' 2>/dev/null || true)
+    return 1
+}
+
+# ps -o user truncates long names (empirehost-openresty → empireh+); use the worker PID.
 openresty_worker_user() {
-    ps -eo user=,args= 2>/dev/null | awk '
-        ($0 ~ /(openresty|nginx): worker/) && $0 !~ /grep/ { print $1; exit }
-    ' | tr -d '[:space:]'
+    local pid uid name
+    pid="$(openresty_worker_pid)" || return 1
+    uid="$(awk '/^Uid:/{print $2; exit}' "/proc/$pid/status" 2>/dev/null)" || return 1
+    name="$(getent passwd "$uid" | cut -d: -f1)" || return 1
+    printf '%s\n' "$name"
 }
 
 # The "user" directive is main-context only; openresty.org packages sometimes
@@ -1587,7 +1602,7 @@ ensure_openresty_worker_user() {
     resolve_openresty_main_conf
 
     local file
-    for file in "$OPENRESTY_MAIN_CONF" /etc/openresty/nginx.conf; do
+    for file in "$OPENRESTY_MAIN_CONF" /etc/openresty/nginx.conf /usr/local/openresty/nginx/conf/nginx.conf; do
         [[ -f "$file" ]] || continue
         if grep -Eqs '^[[:space:]]*user[[:space:]]+' "$file"; then
             grep -Eqs '^[[:space:]]*user[[:space:]]+empirehost-openresty;' "$file" && continue
