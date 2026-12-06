@@ -52,7 +52,6 @@ class WordpressController extends Controller
                 ->whereIn('status', [TaskStatus::Queued, TaskStatus::Running])
                 ->exists(),
             'database_limit_reached' => AccountLimits::for($account)->isReached('databases'),
-            'language' => 'en',
         ]);
     }
 

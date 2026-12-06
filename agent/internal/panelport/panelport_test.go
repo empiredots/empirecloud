@@ -23,11 +23,11 @@ server {
 `
 
 type env struct {
-	t       *testing.T
-	cfg     Config
-	calls   []string
-	now     time.Time
-	busy    map[int]bool
+	t           *testing.T
+	cfg         Config
+	calls       []string
+	now         time.Time
+	busy        map[int]bool
 	openrestyOK bool
 }
 

@@ -144,19 +144,19 @@ type Config struct {
 // Remove still has to be set.
 func DefaultConfig() Config {
 	return Config{
-		DKIMDir:        "/var/lib/rspamd/dkim",
-		SelectorMap:    "/etc/rspamd/empirehost/dkim_selectors.map",
-		SendLimitMap:   "/etc/rspamd/empirehost/send_limits.map",
-		MailnamePath:   "/etc/mailname",
-		SNIDir:         "/etc/empirehost/ssl/mail",
-		DovecotSNIFile: "/etc/dovecot/empirehost-sni.conf",
-		PostfixSNIMap:  "/etc/postfix/empirehost/sni",
-		OpenrestyMailDir:   "/etc/openresty/empirehost-mail",
-		InstallDir:     "/usr/local/empirehost/current",
-		LogDir:         "/var/log/empirehost",
-		IPv6File:       "/proc/net/if_inet6",
-		KeyGroup:       "_rspamd",
-		EnsurePath:     sysuser.System{}.EnsurePath,
+		DKIMDir:          "/var/lib/rspamd/dkim",
+		SelectorMap:      "/etc/rspamd/empirehost/dkim_selectors.map",
+		SendLimitMap:     "/etc/rspamd/empirehost/send_limits.map",
+		MailnamePath:     "/etc/mailname",
+		SNIDir:           "/etc/empirehost/ssl/mail",
+		DovecotSNIFile:   "/etc/dovecot/empirehost-sni.conf",
+		PostfixSNIMap:    "/etc/postfix/empirehost/sni",
+		OpenrestyMailDir: "/etc/openresty/empirehost-mail",
+		InstallDir:       "/usr/local/empirehost/current",
+		LogDir:           "/var/log/empirehost",
+		IPv6File:         "/proc/net/if_inet6",
+		KeyGroup:         "_rspamd",
+		EnsurePath:       sysuser.System{}.EnsurePath,
 	}
 }
 

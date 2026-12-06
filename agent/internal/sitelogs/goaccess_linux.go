@@ -26,9 +26,9 @@ const (
 // DefaultConfig is the configuration of a EmpireHost server.
 func DefaultConfig() Config {
 	return Config{
-		LogDir:   "/var/log/empirehost/domains",
+		LogDir:       "/var/log/empirehost/domains",
 		OpenrestyDir: "/etc/openresty/empirehost",
-		GoAccess: runGoAccess,
+		GoAccess:     runGoAccess,
 	}
 }
 

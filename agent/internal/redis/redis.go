@@ -65,10 +65,10 @@ func DefaultConfig() Config {
 	return Config{
 		// Outside /etc/empirehost (which is root:empirehost 0750): each instance runs as
 		// the account's own user and must be able to read its own conf here.
-		ConfDir:  "/etc/empirehost-redis",
-		UnitDir:  "/etc/systemd/system",
+		ConfDir:      "/etc/empirehost-redis",
+		UnitDir:      "/etc/systemd/system",
 		OpenrestyDir: openrestyDir,
-		Run:      runner.Run,
+		Run:          runner.Run,
 	}
 }
 

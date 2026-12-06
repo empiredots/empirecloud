@@ -104,7 +104,6 @@ type Props = {
     domains: Website[];
     scanning: boolean;
     database_limit_reached: boolean;
-    language: string;
 };
 
 type Action =
@@ -131,7 +130,6 @@ export default function WordpressIndex({
     domains,
     scanning,
     database_limit_reached: databaseLimitReached,
-    language,
 }: Props) {
     const [action, setAction] = useState<Action | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -244,7 +242,6 @@ export default function WordpressIndex({
                         <InstallForm
                             key="install"
                             domains={domains}
-                            language={language}
                             databaseLimitReached={databaseLimitReached}
                             onSuccess={closeDialog}
                         />
@@ -597,12 +594,10 @@ function EmptyState({ children }: { children: ReactNode }) {
 
 function InstallForm({
     domains,
-    language,
     databaseLimitReached,
     onSuccess,
 }: {
     domains: Website[];
-    language: string;
     databaseLimitReached: boolean;
     onSuccess: () => void;
 }) {

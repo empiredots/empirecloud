@@ -57,7 +57,7 @@ func newWebEnv(t *testing.T) *webEnv {
 	env.system.addAccount("sari", 1002)
 
 	env.cfg = webserver.Config{
-		OpenrestyDir:             filepath.Join(base, "openresty"),
+		OpenrestyDir:         filepath.Join(base, "openresty"),
 		ApacheDir:            filepath.Join(base, "apache2"),
 		PoolDir:              filepath.Join(base, "php-fpm"),
 		GuardDir:             filepath.Join(base, "guard"),

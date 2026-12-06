@@ -85,10 +85,10 @@ func DefaultConfig() Config {
 	return Config{
 		// Outside /etc/empirehost (root:empirehost 0750): the app runs as the account's
 		// own user, which must be able to read its own env file here.
-		ConfDir:    "/etc/empirehost-nodeapp",
-		UnitDir:    "/etc/systemd/system",
-		SocketRoot: socketRoot,
-		OpenrestyDir:   openrestyDir,
+		ConfDir:      "/etc/empirehost-nodeapp",
+		UnitDir:      "/etc/systemd/system",
+		SocketRoot:   socketRoot,
+		OpenrestyDir: openrestyDir,
 		// Postfix's group gives the app nothing more than every local user
 		// has through the setgid postdrop and postqueue, as Postfix lets
 		// anyone submit, list and flush mail. Only when it exists: a unit

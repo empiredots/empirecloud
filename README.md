@@ -31,14 +31,14 @@ Before you run it, the server hostname should be an FQDN with matching **A** and
 - **PTR (reverse DNS)** public IP → hostname (set at your VPS provider).
 - Ports open from the internet:
 
-    | Port                             | Service                      |
-    | -------------------------------- | ---------------------------- |
-    | 80, 443                          | Websites and Let's Encrypt   |
-    | 2222                             | Panel                        |
-    | 22                               | SFTP and SSH                 |
-    | 21, 35000–35999                  | FTP (passive)                |
-    | 25, 110, 143, 465, 587, 993, 995 | Mail (SMTP, POP3, IMAP)      |
-    | 53 TCP and UDP                   | DNS                          |
+    | Port                             | Service                    |
+    | -------------------------------- | -------------------------- |
+    | 80, 443                          | Websites and Let's Encrypt |
+    | 2222                             | Panel                      |
+    | 22                               | SFTP and SSH               |
+    | 21, 35000–35999                  | FTP (passive)              |
+    | 25, 110, 143, 465, 587, 993, 995 | Mail (SMTP, POP3, IMAP)    |
+    | 53 TCP and UDP                   | DNS                        |
 
 With that in place, `setup.sh` obtains a **Let's Encrypt** certificate for the hostname (`certbot.timer` renews it), so the panel is available at `https://<hostname>:2222` and HTTP redirects there.
 
@@ -51,11 +51,11 @@ A release `setup.sh` downloads the matching package from GitHub and verifies che
 
 **Panel email** (verification, password reset) is sent via local Postfix (port 587, login `empirehost@<hostname>`) with DKIM from OpenDKIM. After install, `setup.sh` shows required DNS records and saves them in `/etc/empirehost/dns-records.txt`:
 
-| Record | Name                                   | Value                                               |
-| ------ | -------------------------------------- | --------------------------------------------------- |
-| SPF    | TXT `<hostname>`                       | `v=spf1 a ~all`                                     |
-| DKIM   | TXT `empirehost._domainkey.<hostname>` | `v=DKIM1; k=rsa; p=…` (key created at install)      |
-| DMARC  | TXT `_dmarc.<hostname>`                | `v=DMARC1; p=none; adkim=r; aspf=r`                 |
+| Record | Name                                   | Value                                          |
+| ------ | -------------------------------------- | ---------------------------------------------- |
+| SPF    | TXT `<hostname>`                       | `v=spf1 a ~all`                                |
+| DKIM   | TXT `empirehost._domainkey.<hostname>` | `v=DKIM1; k=rsa; p=…` (key created at install) |
+| DMARC  | TXT `_dmarc.<hostname>`                | `v=DMARC1; p=none; adkim=r; aspf=r`            |
 
 Run `setup.sh` again anytime to re-check DNS status.
 
@@ -120,16 +120,16 @@ flowchart LR
 
 Servers install **pre-built release packages** (panel, agent, phpMyAdmin, Roundcube). `setup.sh` downloads artifacts and verifies checksums. PHP/Node/Go on the server are for customer workloads and the build pipeline—not for compiling the panel at install time.
 
-| Layer      | Stack                                                       |
-| ---------- | ----------------------------------------------------------- |
-| OS         | Ubuntu 24.04 LTS (primary target)                           |
-| Panel      | Laravel, Inertia, React, TypeScript, Tailwind               |
-| Auth       | Laravel Fortify (2FA, passkeys; public signup disabled)     |
-| Agent      | Go single binary as root                                    |
-| Web        | OpenResty → Apache → PHP-FPM per user                           |
-| DNS        | PowerDNS                                                    |
-| Mail       | Postfix, Dovecot, Rspamd, Roundcube                         |
-| FTP        | Pure-FTPd (MySQL auth)                                      |
+| Layer | Stack                                                   |
+| ----- | ------------------------------------------------------- |
+| OS    | Ubuntu 24.04 LTS (primary target)                       |
+| Panel | Laravel, Inertia, React, TypeScript, Tailwind           |
+| Auth  | Laravel Fortify (2FA, passkeys; public signup disabled) |
+| Agent | Go single binary as root                                |
+| Web   | OpenResty → Apache → PHP-FPM per user                   |
+| DNS   | PowerDNS                                                |
+| Mail  | Postfix, Dovecot, Rspamd, Roundcube                     |
+| FTP   | Pure-FTPd (MySQL auth)                                  |
 
 ## Development
 

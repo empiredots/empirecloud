@@ -45,13 +45,13 @@ func newManager(t *testing.T) (*Manager, *fakeRun, Config) {
 	cfg := Config{
 		OpenrestyHTTP:    filepath.Join(base, "openresty/conf.d/empirehost-custom.conf"),
 		OpenrestyWebsite: filepath.Join(base, "openresty/empirehost-custom/website.conf"),
-		ApacheWebsite: filepath.Join(base, "apache2/empirehost-custom/website.conf"),
-		PHPDir:        filepath.Join(base, "empirehost/php"),
-		MariaDB:       filepath.Join(base, "mysql/90-empirehost-custom.cnf"),
-		PoolTemplate:  filepath.Join(base, "empirehost/php-fpm-pool.conf"),
-		BackupDir:     filepath.Join(base, "backups"),
-		PHPVersions:   func() ([]string, error) { return []string{"8.3", "8.4"}, nil },
-		Run:           run.run,
+		ApacheWebsite:    filepath.Join(base, "apache2/empirehost-custom/website.conf"),
+		PHPDir:           filepath.Join(base, "empirehost/php"),
+		MariaDB:          filepath.Join(base, "mysql/90-empirehost-custom.cnf"),
+		PoolTemplate:     filepath.Join(base, "empirehost/php-fpm-pool.conf"),
+		BackupDir:        filepath.Join(base, "backups"),
+		PHPVersions:      func() ([]string, error) { return []string{"8.3", "8.4"}, nil },
+		Run:              run.run,
 		Now: func() time.Time {
 			clock = clock.Add(time.Second)
 

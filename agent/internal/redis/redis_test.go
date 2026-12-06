@@ -388,10 +388,10 @@ func TestStopSuspendedStopsOnlySuspendedAccounts(t *testing.T) {
 	base := t.TempDir()
 	rec := &recorder{}
 	m := New(Config{
-		ConfDir:  filepath.Join(base, "etc"),
-		UnitDir:  filepath.Join(base, "systemd"),
+		ConfDir:      filepath.Join(base, "etc"),
+		UnitDir:      filepath.Join(base, "systemd"),
 		OpenrestyDir: filepath.Join(base, "openresty"),
-		Run:      rec.run,
+		Run:          rec.run,
 	})
 	ctx := context.Background()
 

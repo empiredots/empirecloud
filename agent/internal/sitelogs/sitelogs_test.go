@@ -29,7 +29,7 @@ func newFixture(t *testing.T) (*fixture, *Manager) {
 	f := &fixture{logDir: logDir}
 
 	return f, New(Config{
-		LogDir:   logDir,
+		LogDir:       logDir,
 		OpenrestyDir: openrestyDir,
 		GoAccess: func(_ context.Context, input io.Reader, title string, report io.Writer) error {
 			read, err := io.ReadAll(input)

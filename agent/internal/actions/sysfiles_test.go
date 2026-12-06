@@ -18,14 +18,14 @@ func configFileEnv(t *testing.T, fail string) map[string]rpc.Method {
 
 	base := t.TempDir()
 	cfg := sysfiles.Config{
-		OpenrestyHTTP: filepath.Join(base, "empirehost-custom.conf"),
+		OpenrestyHTTP:    filepath.Join(base, "empirehost-custom.conf"),
 		OpenrestyWebsite: filepath.Join(base, "website.conf"),
-		ApacheWebsite: filepath.Join(base, "apache.conf"),
-		PHPDir:        filepath.Join(base, "php"),
-		MariaDB:       filepath.Join(base, "mariadb.cnf"),
-		PoolTemplate:  filepath.Join(base, "pool.conf"),
-		BackupDir:     filepath.Join(base, "backups"),
-		PHPVersions:   func() ([]string, error) { return []string{"8.4"}, nil },
+		ApacheWebsite:    filepath.Join(base, "apache.conf"),
+		PHPDir:           filepath.Join(base, "php"),
+		MariaDB:          filepath.Join(base, "mariadb.cnf"),
+		PoolTemplate:     filepath.Join(base, "pool.conf"),
+		BackupDir:        filepath.Join(base, "backups"),
+		PHPVersions:      func() ([]string, error) { return []string{"8.4"}, nil },
 		Run: func(_ context.Context, program string, _ ...string) ([]byte, error) {
 			if fail != "" && strings.HasSuffix(program, fail) {
 				return []byte(fail + ": bad"), errors.New("exit status 1")
