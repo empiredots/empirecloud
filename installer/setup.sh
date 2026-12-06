@@ -1475,6 +1475,20 @@ ensure_openresty_layout() {
     fi
 }
 
+# Writable state for OpenResty workers (the .deb package does not always create
+# /var/lib/openresty; nginx.conf temp paths point here).
+ensure_openresty_runtime_dirs() {
+    local base=/var/lib/openresty
+    mkdir -p "$base"/{body,proxy,fastcgi,uwsgi,scgi}
+    chown -R empirehost-openresty:empirehost-openresty "$base"
+    if [[ -d /var/cache/openresty ]]; then
+        chown -R empirehost-openresty:empirehost-openresty /var/cache/openresty
+    fi
+    if [[ -d /var/lib/nginx ]]; then
+        chown -R empirehost-openresty:empirehost-openresty /var/lib/nginx
+    fi
+}
+
 # needrestart's rules for the network services. After apt updates a library,
 # needrestart restarts the services that still run the old copy (prepare_apt
 # sets NEEDRESTART_MODE=a), but restarting a network service can take the
@@ -2616,7 +2630,7 @@ configure_openresty() {
     # owned by empirehost-openresty. The "user" directive is main context, so it lives in
     # user is main context; first switch to empirehost-openresty needs a restart, not reload.
     sed -i -E 's/^[[:space:]]*user[[:space:]]+[^;]+;/user empirehost-openresty;/' "$OPENRESTY_MAIN_CONF"
-    chown -R empirehost-openresty:empirehost-openresty /var/lib/openresty
+    ensure_openresty_runtime_dirs
 
     local site=/etc/openresty/sites-available/empirehost.conf
     # The panel itself, also included by the sites of resellers' sign-in
