@@ -630,8 +630,10 @@ release_older_than() {
 }
 
 # The release that introduced the cron-scope PAM hook; a empirehostd older than
-# this does not understand "empirehostd cron-scope".
-readonly CRON_SCOPE_SINCE="0.7.2"
+# this does not understand "empirehostd cron-scope". Use the first EmpireCloud
+# release that shipped the hook (0.0.x), not a legacy 0.7.x line — sort -V treats
+# 0.0.8 as older than 0.7.2, which would block current 0.0.x installs.
+readonly CRON_SCOPE_SINCE="0.0.1"
 
 # Refuse to install release $1 over a newer release: its code would not know
 # the database the newer one migrated (migrations only go forward), so an

@@ -26,6 +26,10 @@ not_older() {
     release_older_than "$1" "$2" && fail "$1 should not be older than $2"
 }
 
+older 0.0.0 0.0.1
+not_older 0.0.1 0.0.1
+not_older 0.0.8 0.0.1      # early EmpireCloud releases must not compare against 0.7.x
+not_older 0.0.8 0.7.2      # sort -V orders 0.0.8 before 0.7.2; cron guard uses 0.0.1
 older 0.7.1 0.7.2
 older 0.6.0 0.7.2
 older 0.7.1-dev 0.7.2      # the -suffix on the base 0.7.1 is still older
