@@ -56,7 +56,8 @@ class UiTranslationsTest extends TestCase
      */
     private static function check(string $folder): array
     {
-        $process = new Process(['node', 'tests/i18n/check-ui-text.mjs', $folder], dirname(__DIR__, 2));
+        $root = dirname(__DIR__, 2);
+        $process = new Process(['bun', 'tests/i18n/check-ui-text.mjs', $folder], $root);
         $process->mustRun();
 
         return json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);

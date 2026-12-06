@@ -17,11 +17,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-// TypeScript 7 no longer exposes the compiler API on the main entry; keep a 5.x
-// alias for this checker only.
-const ts = createRequire(import.meta.url)('typescript-compiler');
-
 const root = process.cwd();
+
+// TypeScript 7 no longer exposes the compiler API on the main entry; resolve the
+// 5.x alias from the project root (not this file's directory).
+const projectRequire = createRequire(path.join(root, 'package.json'));
+const ts = projectRequire('typescript-compiler');
+
+if (ts.ScriptTarget?.Latest === undefined) {
+    throw new Error(
+        'typescript-compiler (npm:typescript@5.x) must be installed; run bun install.',
+    );
+}
 const sourceDir = path.join(root, process.argv[2] ?? 'resources/js');
 const generated = /^resources\/js\/(actions|routes|wayfinder)\//;
 
