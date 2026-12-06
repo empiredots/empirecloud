@@ -3835,7 +3835,7 @@ CONF
     quietly systemctl enable apache2
     # Starts Apache on a fresh install; applies config changes on a re-run.
     quietly systemctl reload-or-restart apache2
-    systemctl reload openresty
+    quietly systemctl reload openresty
     info "Apache listens only on 127.0.0.1:8080 and 8444 (TLS), behind OpenResty"
 }
 
@@ -4295,6 +4295,14 @@ install_services() {
     info "empirehostd, queue worker, backup worker, and scheduler running"
 }
 
+# curl's HTTP code for /login (200 or 302), or 000 when nothing answered.
+probe_panel_login() {
+    curl -skL --connect-timeout 3 --max-time 20 --http1.1 \
+        -o /dev/null -w '%{http_code}' \
+        -H "Host: $server_hostname" \
+        "https://127.0.0.1:$PANEL_PORT/login" 2>/dev/null || printf '000'
+}
+
 # Websites set up by an older release keep their old web server config until
 # it is written again. Queue that for every website; the queue worker and the
 # agent do the rest in the background.
@@ -4401,10 +4409,21 @@ verify_install() {
     systemctl is-active --quiet empirehost-backup-queue.service ||
         die "backup worker is not running (see: journalctl -u empirehost-backup-queue)"
 
-    local status
-    status="$(curl -sk -o /dev/null -w '%{http_code}' "https://127.0.0.1:$PANEL_PORT/login" || true)"
-    [[ "$status" == 200 ]] ||
-        die "panel login page returned HTTP $status (see: $LOG_DIR/panel-error.log and $DATA_DIR/storage/logs/)"
+    [[ -f "$PANEL_PORT_FILE" ]] && PANEL_PORT="$(head -n 1 "$PANEL_PORT_FILE")"
+
+    local status listeners attempt
+    listeners="$(ss -ltnpH "sport = :$PANEL_PORT" 2>/dev/null || true)"
+    [[ -n "$listeners" ]] ||
+        die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty and openresty -t)"
+
+    status=000
+    for attempt in $(seq 1 30); do
+        status="$(probe_panel_login)"
+        [[ "$status" == 200 || "$status" == 302 ]] && break
+        sleep 1
+    done
+    [[ "$status" == 200 || "$status" == 302 ]] ||
+        die "panel login page returned HTTP $status on 127.0.0.1:$PANEL_PORT (see: $LOG_DIR/panel-error.log, $DATA_DIR/storage/logs/, journalctl -u openresty php$PHP_VERSION-fpm; try: curl -vk --http1.1 https://127.0.0.1:$PANEL_PORT/login)"
     info "Panel login page is reachable"
 
     local v
