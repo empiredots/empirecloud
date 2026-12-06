@@ -114,15 +114,57 @@ readonly RELEASE_REPO="empiredots/empirecloud"
 # GPG_PRIVATE_KEY secret, so nothing secret is kept in the repo.
 readonly RELEASE_SIGNING_KEY='-----BEGIN PGP PUBLIC KEY BLOCK-----
 
-mDMEav29HRYJKwYBBAHaRw8BAQdAwxn/gbxpiM+ODltd5yc2uQt4epBb1pOCIYjb
-k/dVpHu0L1JBWVhPIFJlbGVhc2UgU2lnbmluZyA8cmVsZWFzZXNAcmF5eG9wYW5l
-bC5jb20+iK8EExYKAFcWIQRdhrWQvpZ98ZMtl7k0m8tlSoZWDQUCav29HRsUgAAA
-AAAEAA5tYW51MiwyLjUrMS4xMiwwLDMCGwMFCwkIBwICIgIGFQoJCAsCBBYCAwEC
-HgcCF4AACgkQNJvLZUqGVg0eiwEAo5N69+M1UXLijKRNK7Y2a4gg+7+63PoeFVYQ
-avqPa+wA/26aUJgYfH3x4IawW339sj3O8Z+EtsewrMPiXAlF6vsN
-=hIhO
+mQINBGsVgAgBEAC8GYvyJ0qyTLCmfYq8o5F5MoDSeaFZV2U0wmm3Zrya7P474oAP
+8wwO0PYTKVM5+0AgT8n8ikTnH/TGuXj+TUhAj0tJYgbqwq1E+fkwE3MxVfDSNrqm
+wnQ2vWiISgTApSrgKcRvba6991/lo9jgVamAKgWsF9aIGM/Usjjctna3LAg9mhUd
+QyScDHRp0qtycglkBcb/wkVEVRCdd3jaKRVFSblmntrPjRw17aU5v3xRl0iGG2NP
+vKDowMiTY/s4LUBEg5yBVHaUlyE9d+wLCGVFY+DYJ0olKXSjMLvJH6TdfbRGsERD
+27VzkU9YErk67+ts0NyuFEfMWtty3YubbnmLT3O6BzSBLBKaSC7HLmAftRDDYZJJ
+CElx3LAtuBNuJ9ZxWDFY2xIdM15dEnvHf407bBW/dy6wzYZ2dMQH5cY0DOjxMLTJ
+QQqzS6sUvDtt0ohnhqEFqrLfrVIv6RbrJtKLIXM7cKYqf5/f51RhohD5lOfJhksy
+rVT/F495y9S5xQcHe94Eax14NNCfTVJuYf4dJ1vc7Tm5RET2LA8Y+p0KBq/TCCNR
+3jL0W9BdeX2AGkM7WWoeVJQ8YbzMONK2/waKsxwp5hzH+ev1wOB9AfzYmQtljFU7
+p4JxK0edy/xVfWwmfOU9iEmSC+ZGRkw9fOYw10hZMkCk5yluVfy2CjeJhwARAQAB
+tC5yM2RtNHN0M3IgKFJlbGVhc2UpIDxyZWxlYXNlQGVtcGlyZWhvc3Quc3BhY2U+
+iQJUBBMBCgA+FiEEBDeBfH50T1oxjXI8l5uy3KFgR3cFAmsVgAgCGwMFCQPCZwAF
+CwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQl5uy3KFgR3csvg//XjpzFrqWbH1d
+oycHaK2nRRVyGiiMyPGmnERcfOAXXJzhfIGQ9JqiJSeg0QXyYnBibUgSHlSlYciA
+Y+jC8iPQZYK7tl9p3f2S8aiilJwiLo6h8zLZyxbFckJ4fB4u+afCO7IAAzbqqMn2
+0/3yxHq9StpE6+jSNwVo1gl7lqbTXzmCxxtCWahvipigyVNGaPGawl1EkEvYf9uY
+a4NDajKOgIGUmW94Kd8DYHr9UnsGQ7yyJIUlSn07fkPh5vdUVk5rzQs22VMvz3Yf
+P97ZmCFlnOiqfvFnunzeRNyLcdoWWFVq+w7VGBjGyWt/UIEPMYplBWYb96kBhNQm
+g3MruWM/PjHZOpRtjADo0jdP0Ww4kq8r7nWdjklLlCH3XrOl8hAvSHBnHWY3KyI6
+ManmaAUaKgKh/GLaQZY3buXCqtgsXJDlbSLBRi8RaubIoxLQto2nE6B/4VrDV55a
+bskey9fYlt/pSQqhqUGBZ3c9/8wD/jlFSm3zFxShkrj/Ozyol8h6GsUxzWWqDthd
+2OuaPeerpjmc4T9VnisnvCDkgF7UJmhLn7CBmAzT2sXmR8Z8rrWJVzVtox69xcOr
+QQLZ9QDL+QxZQeInNMylUENAavjS8JFFVndNc8t8/jDtqSyeekoNBdH3hHbsZ07+
+Efdi9oimjL5HSKUuTjU2CqfofYA2FHu5Ag0EaxWACAEQAMO/RfylRQv6ewqof8jO
+YLicd2mYbfaMUP4REiE9mACkBEyyltgV5AqqV+coPq9MiA19rWM2DdLIUakdKLjJ
+FxkaskJlAAX9nR/0Cd0X7FJ8Ta7mveFwk/5FUmQey7C727rXjbt6WDRoHkeUnTL5
+h1OO8svLB1dhNzFGggvzzFJkyr+sRmwHH0kOV4KHEF6xobmVy8jqgwk5ebUC/v+C
+awG97fkHCTqh05KPu2INq6HrPzmbUyfjmAPa64+xyOzhBqUjQi15+p+k6Lwue8qO
+ZD5qBwWyU7w7oJz8fMD6ToUr4ECBWwxrE9bCW1pWwoOuhHfw0YwGcVAKNaC6x4uu
+ZSpJNeV9leiO33/OJ/PBvm5BJ6sx9DoZLoPQ7NyUGGpYt3NbX8tr7C7N1ivk/9n8
+1F10B2dolEjXKT1slT4WjwgUWSXY4cfGb7H+TFKVMriQN5f1y+JLW4H2RNJzHI5s
+fjjImz2XrWiU+t4if59mb19SxTKaqvPspr6zR3PhmgcSNrz/E6Iwz7JMs0zUY+Qk
+gGOGsxAK+XiC1uZj6F8AumWnvdZMMloo7n7SDDN95rx3MnuWsZRnKV8m/k2Fl63v
+cQhPmFlxakzdoat0HTF4Cr/t6IT9TvDkFK2GzTlEBg7pfnjgi38m3NfVQVRxfFmu
+wtzqfdlPIeGovJKdEWpU5KB/ABEBAAGJAjwEGAEKACYWIQQEN4F8fnRPWjGNcjyX
+m7LcoWBHdwUCaxWACAIbDAUJA8JnAAAKCRCXm7LcoWBHdzL8EAC2YNCfLW2h+7iy
+S18QwYnZbP0PmV+w3w4aKYfRYZcFfzI0XbRqB6FuTJlgPIBQJ8NLCPsUGRVkbZop
+I5ksQr2DW57rVxcc0wZt5Wooevzc1RAwz2fyO8zO3vr3M0ESJuj6bQsixHsS+KUz
++ims78Hy4E5oLXwzPj0KVV9fT9pLkYM8LiBPMQFXeVK8SgvNv68l0/mHRqd7y7p9
+eAOjSjJW/jqycqA5cX3XzMgRm+uteomz3wvqfDZvkFynKzx4dl6buZ8Pn4hU7o1T
+QWojUNBlTCbP7bpWkLQ9cUBcwM2nc+JLIKTVEvnmjlSeY1V1+NXaN14fKuRUGA5V
+gqBQnEOxqapc/1pG1KeQ7zM7yxHT/8fkPtoSnp+lUWinNl7CAisHf2n5Mg/YoqOH
+iKtfbj7AjkaMHIqRyg+DciIH1x3l6TN9b1qlonjoMsocaXOoH0JwVTv9WeWQpMLM
+rQuBNDb9vpJbsSOlquUzfhhMuV3AYvd7kTXs1i4Z7CwqkObNitXoLNQAP1KB4CTW
+5tSvMhU6TWrS0HhlxhfGOOJwoI3XG0LVy5MQBy5iIE2eMOC9daBH4HsnG2zID+kR
+od3qmg901/YTDGrW7xvz/dOULzqSe8xIIZFiOZsB+u/6+oq/K9Etj8LDZjRDP0+k
+nwgvZjSiuEYD+qpCSrqN/ve8O3D8Yw==
+=68b8
 -----END PGP PUBLIC KEY BLOCK-----'
-readonly RELEASE_SIGNING_FPR='5D86B590BE967DF1932D97B9349BCB654A86560D'
+readonly RELEASE_SIGNING_FPR='0437817C7E744F5A318D723C979BB2DCA1604777'
 # Public DNS over HTTPS, asked in this order. A resolver's cache can still
 # hold a record that just changed (a Cloudflare node kept an old PTR for its
 # whole TTL), so a check that fails with one asks the next before failing.
@@ -1844,7 +1886,9 @@ verify_release_signature() {
     [[ -n "$RELEASE_SIGNING_KEY" ]] || return 0
 
     if [[ -z "$sig_file" || ! -f "$sig_file" ]]; then
-        [[ "$require" == "1" ]] && die "release signature missing; package not trusted"
+        if [[ "$require" == "1" ]]; then
+            die "release signature missing; package not trusted. Sign releases in CI (GitHub secret GPG_PRIVATE_KEY matching RELEASE_SIGNING_KEY in setup.sh), or install from a local package: bash setup.sh --package /path/empirehost-<version>-linux-$arch.tar.gz ..."
+        fi
         return 0
     fi
     command -v gpg >/dev/null 2>&1 || die "gnupg not installed; release signature cannot be verified"

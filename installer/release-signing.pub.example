@@ -1,0 +1,7 @@
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+Replace this file with your armored *public* key:
+  cp your-public.asc installer/release-signing.pub
+or:
+  gpg --armor --export YOUR_KEY_ID > installer/release-signing.pub
+Never put the private key in the repository.
+-----END PGP PUBLIC KEY BLOCK-----

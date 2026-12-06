@@ -45,6 +45,10 @@ yarn-error.log
 /opencode.json
 /opencode.jsonc
 
+# Local copy of the release signing *private* key (public key is committed on purpose)
+installer/release-signing.sec
+installer/*.sec
+
 # Release packages built by installer/build-release.sh
 /dist
 
