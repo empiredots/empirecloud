@@ -72,11 +72,11 @@ Dengan syarat itu terpenuhi, `setup.sh` otomatis memasang **SSL Let's Encrypt** 
 
 **Email panel** (verifikasi, reset password) dikirim lewat Postfix di server itu sendiri (port 587 dengan login `empirehost@<hostname>`) dan ditandatangani DKIM oleh OpenDKIM. Di akhir instalasi, `setup.sh` menampilkan rekaman DNS yang perlu dipasang beserta statusnya (✔/✘), dan menyimpannya di `/etc/empirehost/dns-records.txt`:
 
-| Rekaman | Nama                              | Nilai                                               |
-| ------- | --------------------------------- | --------------------------------------------------- |
-| SPF     | TXT `<hostname>`                  | `v=spf1 a ~all`                                     |
+| Rekaman | Nama                                   | Nilai                                               |
+| ------- | -------------------------------------- | --------------------------------------------------- |
+| SPF     | TXT `<hostname>`                       | `v=spf1 a ~all`                                     |
 | DKIM    | TXT `empirehost._domainkey.<hostname>` | `v=DKIM1; k=rsa; p=…` (kunci dibuat saat instalasi) |
-| DMARC   | TXT `_dmarc.<hostname>`           | `v=DMARC1; p=none; adkim=r; aspf=r`                 |
+| DMARC   | TXT `_dmarc.<hostname>`                | `v=DMARC1; p=none; adkim=r; aspf=r`                 |
 
 Jalankan `setup.sh` lagi kapan saja untuk mengecek ulang statusnya.
 

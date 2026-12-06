@@ -254,47 +254,49 @@ export default function Processes({ snapshot, signals }: Props) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
-                                {(result.users ?? []).slice(0, 15).map((usage) => (
-                                    <tr
-                                        key={usage.uid}
-                                        className={tableStyles.row}
-                                    >
-                                        <td
-                                            className={`${tableStyles.td} font-semibold`}
+                                {(result.users ?? [])
+                                    .slice(0, 15)
+                                    .map((usage) => (
+                                        <tr
+                                            key={usage.uid}
+                                            className={tableStyles.row}
                                         >
-                                            <button
-                                                type="button"
-                                                className="hover:underline"
-                                                onClick={() =>
-                                                    setSearch(usage.user)
-                                                }
+                                            <td
+                                                className={`${tableStyles.td} font-semibold`}
                                             >
-                                                {usage.user}
-                                            </button>
-                                        </td>
-                                        <td
-                                            className={`${tableStyles.td} text-right`}
-                                        >
-                                            {usage.processes}
-                                        </td>
-                                        <td
-                                            className={`${tableStyles.td} text-right font-mono`}
-                                        >
-                                            {formatCpu(usage.cpu)}%
-                                        </td>
-                                        <td
-                                            className={`${tableStyles.td} text-right font-mono whitespace-nowrap`}
-                                        >
-                                            {formatBytes(usage.memory)}{' '}
-                                            <span className="text-xs text-muted-foreground">
-                                                {percent(
-                                                    usage.memory,
-                                                    result.memory_total,
-                                                )}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
+                                                <button
+                                                    type="button"
+                                                    className="hover:underline"
+                                                    onClick={() =>
+                                                        setSearch(usage.user)
+                                                    }
+                                                >
+                                                    {usage.user}
+                                                </button>
+                                            </td>
+                                            <td
+                                                className={`${tableStyles.td} text-right`}
+                                            >
+                                                {usage.processes}
+                                            </td>
+                                            <td
+                                                className={`${tableStyles.td} text-right font-mono`}
+                                            >
+                                                {formatCpu(usage.cpu)}%
+                                            </td>
+                                            <td
+                                                className={`${tableStyles.td} text-right font-mono whitespace-nowrap`}
+                                            >
+                                                {formatBytes(usage.memory)}{' '}
+                                                <span className="text-xs text-muted-foreground">
+                                                    {percent(
+                                                        usage.memory,
+                                                        result.memory_total,
+                                                    )}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
                             </tbody>
                         </table>
                     </Panel>

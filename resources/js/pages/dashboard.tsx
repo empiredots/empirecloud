@@ -165,7 +165,9 @@ export default function Dashboard({
                           ? t(
                                 "Here's an overview of your hosting accounts and reseller allowance.",
                             )
-                          : t("Here's an overview of your websites on EmpireHost.")
+                          : t(
+                                "Here's an overview of your websites on EmpireHost.",
+                            )
                 }
                 actions={
                     isAdmin ? (

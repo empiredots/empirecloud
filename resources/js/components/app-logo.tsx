@@ -73,7 +73,9 @@ export default function AppLogo({
     return (
         <span className={cn('flex items-center gap-2.5', className)}>
             <AppLogoMark
-                className={size === 'lg' ? 'size-14 shrink-0' : 'size-10 shrink-0'}
+                className={
+                    size === 'lg' ? 'size-14 shrink-0' : 'size-10 shrink-0'
+                }
             />
             {showWordmark &&
                 (branding.name ? (

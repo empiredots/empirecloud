@@ -48,7 +48,7 @@ Jalankan dan pastikan semuanya lolos:
 | Bagian           | Perintah                                                            |
 | ---------------- | ------------------------------------------------------------------- |
 | Panel (PHP)      | `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse` |
-| Panel (frontend) | `bun run check`, `bun run types:check`                            |
+| Panel (frontend) | `bun run check`, `bun run types:check`                              |
 | Agent (Go)       | `cd agent && make check`                                            |
 
 ## Lisensi kontribusi
