@@ -489,12 +489,12 @@ normalize_ipv6() {
 # <version> (tags are not always prefixed with v).
 release_download_tag() {
     local wanted="$1"
-    RELEASE_REPO="$RELEASE_REPO" GITHUB_WANTED="$wanted" RELEASE_ARCH="$arch" python3 -c '
+    EMPIREHOST_RELEASE_REPO="$RELEASE_REPO" EMPIREHOST_RELEASE_WANTED="$wanted" EMPIREHOST_RELEASE_ARCH="$arch" python3 -c '
 import json, os, urllib.error, urllib.request
 
-repo = os.environ["RELEASE_REPO"]
-wanted = os.environ["GITHUB_WANTED"]
-arch = os.environ["RELEASE_ARCH"]
+repo = os.environ["EMPIREHOST_RELEASE_REPO"]
+wanted = os.environ["EMPIREHOST_RELEASE_WANTED"]
+arch = os.environ["EMPIREHOST_RELEASE_ARCH"]
 asset = f"empirehost-{wanted}-linux-{arch}.tar.gz"
 headers = {"Accept": "application/vnd.github+json", "User-Agent": "empirehost-setup.sh"}
 
