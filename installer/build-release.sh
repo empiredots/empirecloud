@@ -49,7 +49,7 @@ if [[ ! "$VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
     exit 1
 fi
 
-for tool in git composer pnpm php go make curl zip; do
+for tool in git composer bun php go make curl zip; do
     command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 1; }
 done
 
@@ -98,8 +98,8 @@ echo "==> Building the front end"
     composer install --no-interaction --no-progress --quiet
     cp .env.example .env
     php artisan key:generate --no-interaction --quiet
-    pnpm install --frozen-lockfile --silent
-    pnpm run build >/dev/null
+    bun install --frozen-lockfile --silent
+    bun run build >/dev/null
 )
 
 echo "==> Installing production PHP dependencies"

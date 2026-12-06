@@ -177,14 +177,14 @@ Pertanyaan dan ide di [Diskusi](https://github.com/fianbiasa/empirehost/discussi
 Panel dilayani Herd di `http://empirehost.test`. Di Mac, agent server disimulasikan (`AGENT_DRIVER=fake`) karena agent asli hanya jalan di Linux.
 
 ```bash
-composer install && pnpm install
+composer install && bun install
 cp .env.example .env && php artisan key:generate
 php artisan migrate --seed      # akun demo admin, reseller, dan user (lihat database/seeders/DatabaseSeeder.php)
-pnpm run build                  # atau `composer run dev` untuk mode pengembangan
+bun run build                  # atau `composer run dev` untuk mode pengembangan
 ```
 
 - **SSL & versi PHP:** atur dari aplikasi Herd (Sites → `empirehost`). Setelah mengaktifkan HTTPS, ubah `APP_URL` di `.env` menjadi `https://empirehost.test`.
-- **Test & pengecekan:** `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, `pnpm run check`, `pnpm run types:check`.
+- **Test & pengecekan:** `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, `bun run check`, `bun run types:check`.
 
 ### Agent server (`agent/`, Go)
 

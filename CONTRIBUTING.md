@@ -32,10 +32,10 @@ PR kecil dan fokus lebih cepat ditinjau daripada satu PR besar.
 Langkah lengkap ada di [README](README.md#untuk-pengembang). Ringkasnya:
 
 ```bash
-composer install && pnpm install
+composer install && bun install
 cp .env.example .env && php artisan key:generate
 php artisan migrate --seed
-pnpm run build
+bun run build
 ```
 
 Panel dikembangkan dengan [Laravel Herd](https://herd.laravel.com/) di
@@ -48,7 +48,7 @@ Jalankan dan pastikan semuanya lolos:
 | Bagian           | Perintah                                                            |
 | ---------------- | ------------------------------------------------------------------- |
 | Panel (PHP)      | `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse` |
-| Panel (frontend) | `pnpm run check`, `pnpm run types:check`                            |
+| Panel (frontend) | `bun run check`, `bun run types:check`                            |
 | Agent (Go)       | `cd agent && make check`                                            |
 
 ## Lisensi kontribusi
