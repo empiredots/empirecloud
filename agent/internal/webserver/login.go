@@ -52,7 +52,7 @@ func (m *Manager) HasLoginDomain(domain string) bool {
 // ApplyLoginDomain makes the panel answer at domain: its certificate is
 // issued over HTTP-01 unless a valid one exists (so domain must reach this
 // server over HTTP, else *UnreachableError), then its site is written and
-// Nginx reloaded. A domain the server's hostname or a website has fails
+// OpenResty reloaded. A domain the server's hostname or a website has fails
 // with ErrDomainTaken. certbot failures are *IssueError or ErrCertbotBusy.
 func (m *Manager) ApplyLoginDomain(ctx context.Context, domain string) (LoginDomain, error) {
 	if err := m.checkLoginDomain(domain); err != nil {
@@ -60,7 +60,7 @@ func (m *Manager) ApplyLoginDomain(ctx context.Context, domain string) (LoginDom
 	}
 
 	if !exists(m.cfg.PanelSnippet) {
-		return LoginDomain{}, fmt.Errorf("the panel's Nginx configuration %s is missing; run setup.sh again", m.cfg.PanelSnippet)
+		return LoginDomain{}, fmt.Errorf("the panel's OpenResty configuration %s is missing; run setup.sh again", m.cfg.PanelSnippet)
 	}
 
 	lineage := loginLineage(domain)
@@ -99,20 +99,20 @@ func (m *Manager) ApplyLoginDomain(ctx context.Context, domain string) (LoginDom
 		return LoginDomain{}, err
 	}
 
-	if err := m.commit(ctx, []fileChange{{path: m.loginSite(domain), content: content}}, nginxService); err != nil {
+	if err := m.commit(ctx, []fileChange{{path: m.loginSite(domain), content: content}}, openrestyService); err != nil {
 		return LoginDomain{}, err
 	}
 
 	return LoginDomain{Domain: domain, ExpiresAt: certificate.NotAfter.UTC()}, nil
 }
 
-// renderLoginSite renders a reseller login domain's Nginx vhost from the
+// renderLoginSite renders a reseller login domain's OpenResty vhost from the
 // certificate paths it uses, without issuing or writing anything. The apply
 // and the drift check share it.
 func (m *Manager) renderLoginSite(domain string) ([]byte, error) {
 	lineage := loginLineage(domain)
 
-	return render("nginx-login.conf.tmpl", struct {
+	return render("openresty-login.conf.tmpl", struct {
 		Domain, AcmeDir, Certificate, CertificateKey, PanelSnippet string
 		Listen                                                     []string
 	}{
@@ -133,7 +133,7 @@ func (m *Manager) RemoveLoginDomain(ctx context.Context, domain string) error {
 	}
 
 	m.mu.Lock()
-	err := m.commit(ctx, []fileChange{{path: m.loginSite(domain)}}, nginxService)
+	err := m.commit(ctx, []fileChange{{path: m.loginSite(domain)}}, openrestyService)
 	m.mu.Unlock()
 
 	if err != nil {

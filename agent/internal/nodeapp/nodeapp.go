@@ -1,8 +1,8 @@
 // Package nodeapp runs a hosting account's Node.js application as a systemd
 // service: one service per domain, run as the account's own user in its
 // resource slice (empirehost-<user>.slice), listening on a per-account unix socket
-// that Nginx reverse-proxies the domain to. The socket (not a shared loopback
-// TCP port) keeps the app reachable only by Nginx and its own account, never
+// that OpenResty reverse-proxies the domain to. The socket (not a shared loopback
+// TCP port) keeps the app reachable only by OpenResty and its own account, never
 // by another tenant on 127.0.0.1. The account builds its own app; empirehostd only
 // runs the built output. Each app's environment (including its secrets) is
 // written 0600 and owned by the account, outside /etc/empirehost so the app's own
@@ -40,18 +40,18 @@ const (
 	// unitPrefix starts every node app unit; the domain follows, e.g.
 	// empirehost-nodeapp-example.com.service.
 	unitPrefix = "empirehost-nodeapp-"
-	// socketRoot holds one 0710 <user>:empirehost-nginx subdirectory per account,
-	// each with that account's app sockets. Only the account (owner) and Nginx
-	// (group empirehost-nginx) can reach a socket; another tenant cannot traverse
+	// socketRoot holds one 0710 <user>:empirehost-openresty subdirectory per account,
+	// each with that account's app sockets. Only the account (owner) and OpenResty
+	// (group empirehost-openresty) can reach a socket; another tenant cannot traverse
 	// the subdirectory, so it can never connect to the app.
 	socketRoot = "/run/empirehost-nodeapp"
-	// nginxGroup owns the socket directory as group and, through the setgid
-	// bit, the socket itself, so Nginx (which runs as empirehost-nginx) can connect.
-	nginxGroup = "empirehost-nginx"
-	// nginxDir holds one directory per account; the web server writes
-	// <nginxDir>/<user>/suspended.inc while the account is suspended
-	// (webserver.Config.NginxDir).
-	nginxDir = "/etc/nginx/empirehost"
+	// edgeGroup owns the socket directory as group and, through the setgid
+	// bit, the socket itself, so OpenResty (which runs as empirehost-openresty) can connect.
+	edgeGroup = "empirehost-openresty"
+	// openrestyDir holds one directory per account; the web server writes
+	// <openrestyDir>/<user>/suspended.inc while the account is suspended
+	// (webserver.Config.OpenrestyDir).
+	openrestyDir = "/etc/openresty/empirehost"
 	// mailGroup is the group Postfix's setgid postdrop and postqueue run as.
 	mailGroup = "postdrop"
 )
@@ -63,12 +63,12 @@ type Config struct {
 	// UnitDir holds the rendered systemd units.
 	UnitDir string
 	// SocketRoot holds a per-account directory with the app's listen socket, so
-	// each app is reachable only by Nginx and its own account, never on a
+	// each app is reachable only by OpenResty and its own account, never on a
 	// shared loopback TCP port other accounts could connect to.
 	SocketRoot string
-	// NginxDir is the web server's directory of account directories; an app
-	// does not start while <NginxDir>/<user>/suspended.inc exists.
-	NginxDir string
+	// OpenrestyDir is the web server's directory of account directories; an app
+	// does not start while <OpenrestyDir>/<user>/suspended.inc exists.
+	OpenrestyDir string
 	// MailGroup is a group the app also runs in, so it can still queue mail
 	// through sendmail: NoNewPrivileges makes the setgid postdrop run without
 	// its group, and it then cannot write the maildrop queue (sendmail, and
@@ -88,7 +88,7 @@ func DefaultConfig() Config {
 		ConfDir:    "/etc/empirehost-nodeapp",
 		UnitDir:    "/etc/systemd/system",
 		SocketRoot: socketRoot,
-		NginxDir:   nginxDir,
+		OpenrestyDir:   openrestyDir,
 		// Postfix's group gives the app nothing more than every local user
 		// has through the setgid postdrop and postqueue, as Postfix lets
 		// anyone submit, list and flush mail. Only when it exists: a unit
@@ -125,8 +125,8 @@ func New(cfg Config) *Manager {
 		cfg.SocketRoot = socketRoot
 	}
 
-	if cfg.NginxDir == "" {
-		cfg.NginxDir = nginxDir
+	if cfg.OpenrestyDir == "" {
+		cfg.OpenrestyDir = openrestyDir
 	}
 
 	return &Manager{cfg: cfg}
@@ -134,7 +134,7 @@ func New(cfg Config) *Manager {
 
 // App is one domain's Node.js app: the account that owns it, where it runs,
 // its entry file and environment. It listens on the per-account unix socket
-// the manager points its env and Nginx at, not a TCP port.
+// the manager points its env and OpenResty at, not a TCP port.
 type App struct {
 	User   string
 	UID    int
@@ -341,13 +341,13 @@ func (m *Manager) envPath(domain string) string {
 }
 
 // socketDir is the account's per-account socket directory (0710
-// <user>:empirehost-nginx, setgid), inside the shared socket root.
+// <user>:empirehost-openresty, setgid), inside the shared socket root.
 func (m *Manager) socketDir(user string) string {
 	return filepath.Join(m.cfg.SocketRoot, user)
 }
 
 // socketPath is where one domain's app listens, inside the account's
-// socketDir, so only the account and Nginx can reach it.
+// socketDir, so only the account and OpenResty can reach it.
 func (m *Manager) socketPath(user, domain string) string {
 	return filepath.Join(m.socketDir(user), domain+".sock")
 }
@@ -364,13 +364,13 @@ func (m *Manager) renderUnit(app App) ([]byte, error) {
 		User, Group, MailGroup, Domain, WorkDir, Entry, EnvFile, SuspendedFile, NodeBinary, SocketRoot, SocketDir, Socket string
 	}{
 		User:          app.User,
-		Group:         nginxGroup,
+		Group:         edgeGroup,
 		MailGroup:     m.cfg.MailGroup,
 		Domain:        app.Domain,
 		WorkDir:       app.WorkDir,
 		Entry:         app.Entry,
 		EnvFile:       m.envPath(app.Domain),
-		SuspendedFile: filepath.Join(m.cfg.NginxDir, app.User, "suspended.inc"),
+		SuspendedFile: filepath.Join(m.cfg.OpenrestyDir, app.User, "suspended.inc"),
 		NodeBinary:    m.cfg.NodeBinary,
 		SocketRoot:    m.cfg.SocketRoot,
 		SocketDir:     m.socketDir(app.User),

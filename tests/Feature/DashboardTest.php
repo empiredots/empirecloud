@@ -50,7 +50,7 @@ class DashboardTest extends TestCase
                 ->missing('systemInfo')
                 ->loadDeferredProps(fn (Assert $reload) => $reload
                     ->where('systemInfo.data.hostname', 'server.empirehost.test')
-                    ->where('systemInfo.data.software.0', ['name' => 'Nginx', 'version' => '1.24.0'])
+                    ->where('systemInfo.data.software.0', ['name' => 'OpenResty', 'version' => '1.27.1.1'])
                     ->where('systemInfo.error', null)));
     }
 

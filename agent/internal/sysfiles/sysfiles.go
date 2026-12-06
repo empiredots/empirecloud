@@ -1,5 +1,5 @@
 // Package sysfiles lets the administrator edit a fixed set of the
-// server's configuration files: EmpireHost's own files for additions to Nginx,
+// server's configuration files: EmpireHost's own files for additions to OpenResty,
 // Apache, PHP and MariaDB, which setup.sh never overwrites. Files are
 // named by ID, never by path. Every change is checked, tested by the
 // program that reads the file and applied; a change the program rejects
@@ -23,6 +23,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"empirehost/agent/internal/edge"
 
 	"empirehost/agent/internal/fpmpool"
 )
@@ -83,9 +85,9 @@ type Content struct {
 
 // Config holds the locations of the editable files and how programs run.
 type Config struct {
-	NginxHTTP     string
-	NginxWebsite  string
-	ApacheWebsite string
+	OpenrestyHTTP    string
+	OpenrestyWebsite string
+	ApacheWebsite    string
 	// PHPDir holds <version>/99-custom.ini.
 	PHPDir       string
 	MariaDB      string
@@ -95,7 +97,7 @@ type Config struct {
 	PHPVersions func() ([]string, error)
 	Run         func(ctx context.Context, program string, args ...string) ([]byte, error)
 	Now         func() time.Time
-	// Lock, when set, is shared with the web server so editing a custom Nginx
+	// Lock, when set, is shared with the web server so editing a custom OpenResty
 	// or Apache file and applying a website's vhost — both of which test and
 	// reload the same server — never run at once. New makes its own when nil.
 	Lock *sync.Mutex
@@ -104,13 +106,13 @@ type Config struct {
 // DefaultConfig returns the locations on a server.
 func DefaultConfig() Config {
 	return Config{
-		NginxHTTP:     "/etc/nginx/conf.d/empirehost-custom.conf",
-		NginxWebsite:  "/etc/nginx/empirehost-custom/website.conf",
-		ApacheWebsite: "/etc/apache2/empirehost-custom/website.conf",
-		PHPDir:        "/etc/empirehost/php",
-		MariaDB:       "/etc/mysql/mariadb.conf.d/90-empirehost-custom.cnf",
-		PoolTemplate:  "/etc/empirehost/php-fpm-pool.conf",
-		BackupDir:     "/var/lib/empirehost/file-backups",
+		OpenrestyHTTP:    "/etc/openresty/conf.d/empirehost-custom.conf",
+		OpenrestyWebsite: "/etc/openresty/empirehost-custom/website.conf",
+		ApacheWebsite:    "/etc/apache2/empirehost-custom/website.conf",
+		PHPDir:           "/etc/empirehost/php",
+		MariaDB:          "/etc/mysql/mariadb.conf.d/90-empirehost-custom.cnf",
+		PoolTemplate:     "/etc/empirehost/php-fpm-pool.conf",
+		BackupDir:        "/var/lib/empirehost/file-backups",
 	}
 }
 
@@ -136,13 +138,13 @@ var phpVersionPattern = regexp.MustCompile(`^[0-9]\.[0-9]$`)
 // Files returns the editable files: one php.ini addition per installed
 // PHP version.
 func (m *Manager) Files() ([]File, error) {
-	nginxTest := []string{"/usr/sbin/nginx", "-t"}
-	nginxReload := [][]string{{systemctlProgram, "reload", "nginx"}}
+	openrestyTest := edge.TestCommand()
+	openrestyReload := [][]string{{systemctlProgram, "reload", "openresty"}}
 	apacheTest := []string{"/usr/sbin/apache2ctl", "configtest"}
 
 	files := []File{
-		{ID: "nginx-http", Path: m.cfg.NginxHTTP, check: checkText, test: nginxTest, apply: nginxReload},
-		{ID: "nginx-website", Path: m.cfg.NginxWebsite, check: checkText, test: nginxTest, apply: nginxReload},
+		{ID: "openresty-http", Path: m.cfg.OpenrestyHTTP, check: checkText, test: openrestyTest, apply: openrestyReload},
+		{ID: "openresty-website", Path: m.cfg.OpenrestyWebsite, check: checkText, test: openrestyTest, apply: openrestyReload},
 		{ID: "apache-website", Path: m.cfg.ApacheWebsite, check: checkText, test: apacheTest, apply: [][]string{{systemctlProgram, "reload", "apache2"}}},
 	}
 

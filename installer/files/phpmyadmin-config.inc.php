@@ -39,7 +39,7 @@ $cfg['UploadDir'] = '';
 $cfg['SaveDir'] = '';
 $cfg['ExecTimeLimit'] = 600;
 
-$cfg['DefaultLang'] = 'id';
+$cfg['DefaultLang'] = 'en';
 $cfg['VersionCheck'] = false;
 $cfg['SendErrorReports'] = 'never';
 $cfg['PmaNoRelation_DisableWarning'] = true;

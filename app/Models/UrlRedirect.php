@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * A URL redirect of a website: visitors of `path` on the domain go to
  * `destination` with a 301 or 302. A wildcard redirect also redirects
  * everything under the path and keeps the rest of it. The agent writes the
- * redirects of a domain into its Nginx vhost, so they apply once the domain
+ * redirects of a domain into its OpenResty vhost, so they apply once the domain
  * has been applied again.
  *
  * @property int $id

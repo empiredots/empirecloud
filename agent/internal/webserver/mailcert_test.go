@@ -18,12 +18,12 @@ func mailEnv(t *testing.T) *testEnv {
 	return e
 }
 
-const mailCertonly = "certbot certonly --webroot -w $BASE/var/www/empirehost-acme --cert-name empirehost-mail_example.com -d mail.example.com " +
-	"--non-interactive --agree-tos --keep-until-expiring --register-unsafely-without-email"
+const mailCertonly = "certbot certonly --webroot -w $BASE/var/www/empirehost-acme --cert-name empirehost-mail_example.com " +
+	"-d mail.example.com -d webmail.example.com --non-interactive --agree-tos --keep-until-expiring --register-unsafely-without-email"
 
 func TestMailCertificateIsIssuedForMailDotDomain(t *testing.T) {
 	e := mailEnv(t)
-	e.reach(nil, "mail.example.com")
+	e.reach(nil, "mail.example.com", "webmail.example.com")
 
 	certificate, err := e.manager.IssueMailCertificate(context.Background(), "example.com")
 	if err != nil {
@@ -65,7 +65,7 @@ func TestMailCertificateUsesTheDomainsWildcard(t *testing.T) {
 func TestMailCertificateIgnoresAWebsiteCertificateWithoutMail(t *testing.T) {
 	e := mailEnv(t)
 	e.writeCertificate("example.com", "example.com", "www.example.com")
-	e.reach(nil, "mail.example.com")
+	e.reach(nil, "mail.example.com", "webmail.example.com")
 
 	certificate, err := e.manager.IssueMailCertificate(context.Background(), "example.com")
 	if err != nil || certificate.Source != MailSourceOwn {

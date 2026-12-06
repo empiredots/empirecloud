@@ -19,8 +19,8 @@ import (
 // in for 502 and 504, when Apache or PHP cannot answer.
 var ErrorPageStatuses = []int{400, 401, 403, 404, 500, 503}
 
-// StaticExtensions are the files Nginx serves straight from disk. Hotlink
-// protection covers some of them; they can never run as PHP, since Nginx
+// StaticExtensions are the files OpenResty serves straight from disk. Hotlink
+// protection covers some of them; they can never run as PHP, since OpenResty
 // would show their source instead.
 var StaticExtensions = []string{
 	"css", "js", "mjs", "map", "jpg", "jpeg", "png", "gif", "webp", "avif", "svg", "ico", "bmp",
@@ -52,7 +52,7 @@ const (
 )
 
 // ProtectedDirectory asks for a username and password before anything in
-// a folder of the website is served, by Nginx and by Apache alike.
+// a folder of the website is served, by OpenResty and by Apache alike.
 type ProtectedDirectory struct {
 	// Path is "/" for the whole website, or a folder below its document
 	// root like /admin/files: names of letters, digits and ._- that do
@@ -68,7 +68,7 @@ type ProtectedDirectory struct {
 type ProtectedUser struct {
 	Name string
 	// Hash is the password's SHA-512 crypt hash, $6$<salt>$<hash>, which
-	// both Nginx and Apache check through the system's crypt().
+	// both OpenResty and Apache check through the system's crypt().
 	Hash string
 }
 
@@ -98,7 +98,7 @@ type MIMEType struct {
 
 var (
 	protectedSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$`)
-	// A realm is shown between double quotes by both servers, and Nginx
+	// A realm is shown between double quotes by both servers, and OpenResty
 	// expands variables in it: no quote, backslash or $.
 	realmPattern         = regexp.MustCompile(`^[A-Za-z0-9._,:()!?@&+/-](?:[A-Za-z0-9 ._,:()!?@&+/-]{0,62}[A-Za-z0-9._,:()!?@&+/-])?$`)
 	protectedUserPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -287,7 +287,7 @@ func validatePHPExtensions(extensions []string) error {
 		}
 
 		if isStaticExtension(extension) {
-			return fmt.Errorf(".%s files are served from disk by Nginx, which would show their source, so they cannot run as PHP", extension)
+			return fmt.Errorf(".%s files are served from disk by OpenResty, which would show their source, so they cannot run as PHP", extension)
 		}
 
 		if slices.Contains(alwaysPHP, extension) || slices.Contains(extensions[:i], extension) {
@@ -298,7 +298,7 @@ func validatePHPExtensions(extensions []string) error {
 	return nil
 }
 
-// isStaticExtension reports whether Nginx serves files with extension from
+// isStaticExtension reports whether OpenResty serves files with extension from
 // disk.
 func isStaticExtension(extension string) bool {
 	return slices.Contains(StaticExtensions, extension)
@@ -307,8 +307,8 @@ func isStaticExtension(extension string) bool {
 // errorPageData is one error page of a site as the vhost templates see it.
 type errorPageData struct {
 	Status int
-	// NginxStatuses are the statuses Nginx answers with the page.
-	NginxStatuses string
+	// OpenRestyStatuses are the statuses OpenResty answers with the page.
+	ErrorPageStatuses string
 	// URI is the page, /.errors/<status>.html.
 	URI string
 }
@@ -317,7 +317,7 @@ type errorPageData struct {
 type protectedData struct {
 	Path  string
 	Realm string
-	// Location is the regular expression of the Nginx location, matched
+	// Location is the regular expression of the OpenResty location, matched
 	// against the decoded path: the folder and everything in it.
 	Location string
 	// Directory is the folder on disk, for Apache.
@@ -326,7 +326,7 @@ type protectedData struct {
 	File string
 }
 
-// hotlinkData is hotlink protection as the Nginx template sees it.
+// hotlinkData is hotlink protection as the OpenResty template sees it.
 type hotlinkData struct {
 	// Referers are the site's valid_referers.
 	Referers string
@@ -346,22 +346,22 @@ func errorPagesData(statuses []int) []errorPageData {
 	pages := make([]errorPageData, len(sorted))
 
 	for i, status := range sorted {
-		nginx := strconv.Itoa(status)
+		statuses := strconv.Itoa(status)
 		if status == 503 {
-			nginx = "502 503 504"
+			statuses = "502 503 504"
 		}
 
 		pages[i] = errorPageData{
-			Status:        status,
-			NginxStatuses: nginx,
-			URI:           errorPagesFolder + "/" + strconv.Itoa(status) + ".html",
+			Status:            status,
+			ErrorPageStatuses: statuses,
+			URI:               errorPagesFolder + "/" + strconv.Itoa(status) + ".html",
 		}
 	}
 
 	return pages
 }
 
-// protectedLocation is the Nginx location regular expression of path: the
+// protectedLocation is the OpenResty location regular expression of path: the
 // folder itself and everything in it, but not /admin2 for /admin.
 func protectedLocation(path string) string {
 	if path == "/" {
@@ -447,7 +447,7 @@ func limitExtensions(extensions []string) string {
 
 // htpasswdFile holds the users of the protected directory path of domain.
 func (m *Manager) htpasswdFile(user, domain, path string) string {
-	return m.nginxAccountDir(user) + "/" + domain + htpasswdSeparator + siteKey(path) + htpasswdSuffix
+	return m.openrestyAccountDir(user) + "/" + domain + htpasswdSeparator + siteKey(path) + htpasswdSuffix
 }
 
 // htpasswdContent is the user file of directory, one name:hash a line.
@@ -496,7 +496,7 @@ func (m *Manager) htpasswdChanges(site Site) ([]fileChange, error) {
 // htpasswdFiles returns the user files of the protected directories domain
 // of user has now.
 func (m *Manager) htpasswdFiles(user, domain string) ([]string, error) {
-	pattern := filepath.Join(m.nginxAccountDir(user), domain+htpasswdSeparator+"*"+htpasswdSuffix)
+	pattern := filepath.Join(m.openrestyAccountDir(user), domain+htpasswdSeparator+"*"+htpasswdSuffix)
 
 	paths, err := filepath.Glob(pattern)
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"empirehost/agent/internal/edge"
 )
 
 // service is a web server whose configuration is tested before it is
@@ -23,8 +25,8 @@ type service struct {
 }
 
 var (
-	nginxService  = service{unit: "nginx", test: []string{nginxProgram, "-t"}}
-	apacheService = service{unit: "apache2", test: []string{apachectlProgram, "configtest"}}
+	openrestyService = service{unit: edge.Unit, test: edge.TestCommand()}
+	apacheService    = service{unit: "apache2", test: []string{apachectlProgram, "configtest"}}
 )
 
 // fileChange replaces the file at path with content, or removes it when

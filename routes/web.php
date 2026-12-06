@@ -43,7 +43,6 @@ use App\Http\Controllers\EmailController;
 use App\Http\Controllers\FileManagerController;
 use App\Http\Controllers\FtpAccountController;
 use App\Http\Controllers\ImpersonationController;
-use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LoginLinkController;
 use App\Http\Controllers\MailboxRulesController;
 use App\Http\Controllers\MailClientConfigController;
@@ -83,15 +82,9 @@ Route::post('login-link/{token}', [LoginLinkController::class, 'confirm'])
 
 Route::redirect('/', '/dashboard')->name('home');
 
-// The language of the panel: a guest's lasts in a cookie, a signed-in
-// account's is saved on it too.
-Route::put('locale', [LocaleController::class, 'update'])
-    ->middleware('throttle:30,1,locale')
-    ->name('locale.update');
-
 // What mail apps look up on their own for an address of a domain whose mail
 // this server takes: Thunderbird (autoconfig.<domain>) and Outlook (sent to
-// the hostname by _autodiscover._tcp). Nginx passes them on from port 80 of
+// the hostname by _autodiscover._tcp). OpenResty passes them on from port 80 of
 // any name and from the hostname's port 443.
 Route::get('mail/config-v1.1.xml', [MailClientConfigController::class, 'autoconfig'])
     ->middleware('throttle:60,1,mail-autoconfig')
@@ -459,9 +452,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('server-settings/waf', [ServerSettingController::class, 'updateWaf'])
             ->middleware('throttle:10,1,server-waf')
             ->name('server-settings.waf');
-        Route::put('server-settings/locale', [ServerSettingController::class, 'updateLocale'])
-            ->middleware('throttle:10,1,server-locale')
-            ->name('server-settings.locale');
         Route::put('server-settings/custom-smtp', [ServerSettingController::class, 'updateCustomSmtp'])
             ->middleware('throttle:10,1,server-custom-smtp')
             ->name('server-settings.custom-smtp');

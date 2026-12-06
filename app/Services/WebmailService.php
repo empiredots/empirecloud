@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Signs mailboxes in to webmail (https://mail.<domain>/webmail/) from the
+ * Signs mailboxes in to webmail (https://webmail.<domain>/webmail/) from the
  * panel, without their password.
  *
  * Opening webmail makes a webmail session: a random token whose SHA-256
@@ -64,7 +64,7 @@ class WebmailService
      */
     public static function entryUrlPattern(): string
     {
-        return 'https://mail.{domain}/webmail/';
+        return 'https://webmail.{domain}/webmail/';
     }
 
     /**
@@ -82,7 +82,7 @@ class WebmailService
             return null;
         }
 
-        return 'https://mail.'.$domain.'/webmail/';
+        return 'https://webmail.'.$domain.'/webmail/';
     }
 
     /**

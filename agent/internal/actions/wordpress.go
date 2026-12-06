@@ -48,7 +48,7 @@ var (
 
 // wordpressLocales are the languages a site can be installed in, as the
 // panel offers them.
-var wordpressLocales = map[string]bool{"en_US": true, "id_ID": true}
+var wordpressLocales = map[string]bool{"en_US": true}
 
 // wordpressSiteParams name a site: the account, the folder its domain serves
 // (relative to the home), the folder inside it WordPress lives in, and the

@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The server's configuration files administrators edit: EmpireHost's own
- * additions to Nginx, Apache, PHP and MariaDB, and the PHP-FPM pool
+ * additions to OpenResty, Apache, PHP and MariaDB, and the PHP-FPM pool
  * template. The agent keeps the list, tests every change with the program
  * that reads the file, rolls back what it rejects, and keeps backups.
  */

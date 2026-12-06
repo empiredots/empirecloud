@@ -93,12 +93,22 @@ func (m *Manager) IssueMailCertificate(ctx context.Context, domain string) (Mail
 		return found, nil
 	}
 
+	webmail, err := webmailName(domain)
+	if err != nil {
+		return MailCertificate{}, err
+	}
+
 	if err := m.checkReaches(ctx, name); err != nil {
 		return MailCertificate{}, err
 	}
 
+	if err := m.checkReaches(ctx, webmail); err != nil {
+		return MailCertificate{}, err
+	}
+
 	lineage := mailLineage(domain)
-	if err := m.runCertbot(ctx, name, []string{name}, certbotIssueArgs(m.cfg.AcmeDir, lineage, []string{name})); err != nil {
+	certNames := []string{name, webmail}
+	if err := m.runCertbot(ctx, name, certNames, certbotIssueArgs(m.cfg.AcmeDir, lineage, certNames)); err != nil {
 		return MailCertificate{}, err
 	}
 
@@ -116,11 +126,19 @@ func (m *Manager) DeleteMailCertificate(ctx context.Context, domain string) erro
 }
 
 func mailName(domain string) (string, error) {
+	return hostName(domain, "mail")
+}
+
+func webmailName(domain string) (string, error) {
+	return hostName(domain, "webmail")
+}
+
+func hostName(domain, prefix string) (string, error) {
 	if err := validate.Domain(domain); err != nil {
 		return "", err
 	}
 
-	name := "mail." + domain
+	name := prefix + "." + domain
 	if err := validate.Domain(name); err != nil {
 		return "", err
 	}

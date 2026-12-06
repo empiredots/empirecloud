@@ -318,7 +318,7 @@ func decodeWebParams[P webParams](raw json.RawMessage) (P, error) {
 
 // applyDomain implements web.apply_domain: it creates the domain's folders,
 // the account's PHP-FPM pool for the requested version, and the domain's
-// Nginx and Apache vhosts, with HTTPS when ssl is set (the certificate must
+// OpenResty and Apache vhosts, with HTTPS when ssl is set (the certificate must
 // exist), HTTP redirected to HTTPS when force_https is set, and the given
 // URL redirects. An alias serves the folder of its parent; a forward
 // redirects to its parent and has neither folder nor pool. Calling it
@@ -371,7 +371,7 @@ func (w webActions) checkDomainDrift(ctx context.Context, raw json.RawMessage) (
 	return report, nil
 }
 
-// removeDomain implements web.remove_domain: it removes the domain's Nginx
+// removeDomain implements web.remove_domain: it removes the domain's OpenResty
 // and Apache vhosts, then its logs and certificate. The domain's files stay
 // in the home. Removing a domain without configuration succeeds.
 func (w webActions) removeDomain(ctx context.Context, raw json.RawMessage) (any, error) {

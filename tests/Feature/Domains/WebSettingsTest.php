@@ -303,7 +303,7 @@ class WebSettingsTest extends TestCase
             'hidden folder' => [['path' => '/.git'], 'path'],
             'space' => [['path' => '/a b'], 'path'],
             'double slash' => [['path' => '/a//b'], 'path'],
-            'nginx syntax' => [['path' => '/a;b'], 'path'],
+            'openresty directive syntax' => [['path' => '/a;b'], 'path'],
             'quote in the prompt' => [['realm' => 'x" allow all'], 'realm'],
             'variable in the prompt' => [['realm' => 'x $host'], 'realm'],
             'prompt too long' => [['realm' => str_repeat('x', 65)], 'realm'],
@@ -431,7 +431,7 @@ class WebSettingsTest extends TestCase
             'a script' => [['extensions' => ['php']], 'extensions.0'],
             'a bad domain' => [['domains' => 'partner.com; return 200'], 'domains.0'],
             'a redirect into the website' => [['redirect_to' => 'https://www.example.com/no.png'], 'redirect_to'],
-            'a redirect with nginx syntax' => [['redirect_to' => 'https://cdn.example.net/$host'], 'redirect_to'],
+            'a redirect with openresty directive syntax' => [['redirect_to' => 'https://cdn.example.net/$host'], 'redirect_to'],
         ];
     }
 

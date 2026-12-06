@@ -35,16 +35,16 @@ function describe(id: string): { title: string; description: string } {
 
     return (
         {
-            'nginx-http': {
-                title: t('Nginx: http block'),
+            'openresty-http': {
+                title: t('OpenResty: http block'),
                 description: t(
-                    'Additions to the main Nginx configuration, such as gzip or connection limits. Tested with nginx -t before it is used.',
+                    'Additions to the main OpenResty configuration, such as gzip or connection limits. Tested with openresty -t before it is used.',
                 ),
             },
-            'nginx-website': {
-                title: t('Nginx: all websites'),
+            'openresty-website': {
+                title: t('OpenResty: all websites'),
                 description: t(
-                    "Inserted into every website's server block, such as extra headers or locations. Tested with nginx -t.",
+                    "Inserted into every website's server block, such as extra headers or locations. Tested with openresty -t.",
                 ),
             },
             'apache-website': {
@@ -87,7 +87,7 @@ export default function SystemFilesIndex({
             <PageHeader
                 title={t('Config Files')}
                 description={t(
-                    "EmpireHost's own additions to the Nginx, Apache, PHP and MariaDB configuration; setup.sh never overwrites them. Every change is tested first, undone automatically if it is rejected, and the previous version is kept.",
+                    "EmpireHost's own additions to the OpenResty, Apache, PHP and MariaDB configuration; setup.sh never overwrites them. Every change is tested first, undone automatically if it is rejected, and the previous version is kept.",
                 )}
             />
 

@@ -205,7 +205,7 @@ class ResellerAuthorizationTest extends TestCase
         $parameters = array_fill_keys($route->parameterNames(), 1);
 
         if (isset($parameters['unit'])) {
-            $parameters['unit'] = 'nginx.service';
+            $parameters['unit'] = 'openresty.service';
             $parameters['action'] = 'restart';
         }
 

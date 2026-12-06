@@ -611,9 +611,7 @@ function InstallForm({
     const [domainId, setDomainId] = useState(
         usable.length > 0 ? String(usable[0].id) : '',
     );
-    const [siteLanguage, setSiteLanguage] = useState(
-        language === 'id' ? 'id' : 'en',
-    );
+    const siteLanguage = 'en';
     const [adminPassword, setAdminPassword] = useState('');
     const domain = domains.find((item) => String(item.id) === domainId);
     const blocked = usable.length === 0 || databaseLimitReached;
@@ -779,32 +777,6 @@ function InstallForm({
                             )}
                         </p>
                         <InputError message={errors.password} />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="wordpress-language">
-                            {t('Language of the site')}
-                        </Label>
-                        <Select
-                            value={siteLanguage}
-                            onValueChange={setSiteLanguage}
-                        >
-                            <SelectTrigger
-                                id="wordpress-language"
-                                className="w-full rounded-xl bg-card px-3.5 data-[size=default]:h-11 sm:w-60"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl">
-                                <SelectItem value="id">
-                                    {t('Indonesian')}
-                                </SelectItem>
-                                <SelectItem value="en">
-                                    {t('English')}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError message={errors.language} />
                     </div>
 
                     <InputError message={errors.database} />

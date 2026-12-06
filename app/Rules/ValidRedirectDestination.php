@@ -9,7 +9,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
  * Where a URL redirect goes ends up in a web server config, so this mirrors
  * the agent's own check: an absolute http:// or https:// URL to a valid
  * host, without user name or password, and without characters that mean
- * something to Nginx. Values are expected in the form
+ * something to OpenResty. Values are expected in the form
  * {@see self::normalize()} produces.
  */
 class ValidRedirectDestination implements ValidationRule

@@ -27,7 +27,7 @@ const (
 func DefaultConfig() Config {
 	return Config{
 		LogDir:   "/var/log/empirehost/domains",
-		NginxDir: "/etc/nginx/empirehost",
+		OpenrestyDir: "/etc/openresty/empirehost",
 		GoAccess: runGoAccess,
 	}
 }

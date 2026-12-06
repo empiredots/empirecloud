@@ -1,5 +1,5 @@
 // Package bandwidth counts the traffic of websites, mail and FTP from their
-// logs: what websites sent (Nginx access logs), mail sent from and
+// logs: what websites sent (OpenResty access logs), mail sent from and
 // delivered to each domain (Postfix's log), and what each FTP login
 // downloaded and uploaded (Pure-FTPd's transfer log).
 //
@@ -369,7 +369,7 @@ func readLine(reader *bufio.Reader) ([]byte, int64, error) {
 	}
 }
 
-// webLine is a line of Nginx's combined log format: the time it was
+// webLine is a line of OpenResty's combined log format: the time it was
 // served and the size of the body sent.
 var webLine = regexp.MustCompile(`^\S+ \S+ \S+ \[([^\]]+)\] "[^"]*" \d{3} (\d+|-)`)
 

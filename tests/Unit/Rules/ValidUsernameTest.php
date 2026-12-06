@@ -71,7 +71,7 @@ class ValidUsernameTest extends TestCase
 
     public function test_rejects_names_reserved_by_the_system_or_services()
     {
-        foreach (['root', 'empirehost', 'empirehostd', 'mysql', 'nginx', 'postfix', 'www', 'information', 'performance', 'docker', 'crontab'] as $reserved) {
+        foreach (['root', 'empirehost', 'empirehostd', 'mysql', 'openresty', 'postfix', 'www', 'information', 'performance', 'docker', 'crontab'] as $reserved) {
             $this->failures = [];
             $this->validate($reserved);
             $this->assertCount(1, $this->failures, "Expected [{$reserved}] to be rejected as reserved.");

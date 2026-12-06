@@ -37,7 +37,7 @@ func TestALoginDomainServesThePanelWithItsOwnCertificate(t *testing.T) {
 		t.Fatalf("login = %+v", login)
 	}
 
-	e.assertCalls(loginCertonly, "nginx -t", "systemctl reload nginx")
+	e.assertCalls(loginCertonly, "openresty -t", "systemctl reload openresty")
 	e.assertNoTokens()
 
 	site := e.read(e.cfg.SitesDir + "/empirehost-login-panel.webku.id.conf")
@@ -61,7 +61,7 @@ func TestALoginDomainServesThePanelWithItsOwnCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e.assertCalls("nginx -t", "systemctl reload nginx")
+	e.assertCalls("openresty -t", "systemctl reload openresty")
 }
 
 func TestALoginDomainMustReachThisServer(t *testing.T) {
@@ -110,7 +110,7 @@ func TestALoginDomainNeedsThePanelSnippet(t *testing.T) {
 func TestARejectedLoginSiteIsRolledBack(t *testing.T) {
 	e := loginEnv(t)
 	e.writeCertificate("empirehost-login_panel.webku.id", "panel.webku.id")
-	e.runner.fail = []string{"nginx -t"}
+	e.runner.fail = []string{"openresty -t"}
 
 	if _, err := e.manager.ApplyLoginDomain(context.Background(), "panel.webku.id"); !errors.Is(err, ErrConfigRejected) {
 		t.Fatalf("err = %v, want ErrConfigRejected", err)
@@ -139,7 +139,7 @@ func TestRemovingALoginDomainRemovesItsSiteAndCertificate(t *testing.T) {
 		t.Error("the site stayed")
 	}
 
-	e.assertCalls("nginx -t", "systemctl reload nginx", deleteCall("empirehost-login_panel.webku.id"))
+	e.assertCalls("openresty -t", "systemctl reload openresty", deleteCall("empirehost-login_panel.webku.id"))
 
 	// Removing it again is not an error.
 	if err := e.manager.RemoveLoginDomain(context.Background(), "panel.webku.id"); err != nil {

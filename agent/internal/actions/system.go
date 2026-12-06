@@ -263,7 +263,7 @@ func portError(err error, port int) error {
 	case errors.Is(err, panelport.ErrPortInUse):
 		return rpc.Errorf(rpc.CodeActionFailed, "port %d is already in use on this server", port)
 	case errors.Is(err, panelport.ErrConfigRejected):
-		return rpc.Errorf(rpc.CodeActionFailed, "Nginx refused the configuration for port %d", port)
+		return rpc.Errorf(rpc.CodeActionFailed, "OpenResty refused the configuration for port %d", port)
 	case errors.Is(err, panelport.ErrNoTrial):
 		return rpc.Errorf(rpc.CodeActionFailed, "no port is being tried")
 	case errors.Is(err, panelport.ErrTrialExpired):

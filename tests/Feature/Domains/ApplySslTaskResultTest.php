@@ -170,7 +170,7 @@ class ApplySslTaskResultTest extends TestCase
         $domain = Domain::factory()->for($account, 'account')->sslActive()->create();
 
         $this->app->make(DomainService::class)->removeSsl($domain, $account);
-        $this->runTask($this->soleTask('web.apply_domain'), new AgentException('nginx -t failed'));
+        $this->runTask($this->soleTask('web.apply_domain'), new AgentException('openresty -t failed'));
 
         $this->assertSame(SslStatus::Active, $domain->fresh()->ssl_status);
         $this->assertFalse(Task::query()->where('action', 'ssl.delete')->exists());

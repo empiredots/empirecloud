@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A login of a protected folder. Only the SHA-512 crypt hash of its
- * password is kept, the form both Nginx and Apache check.
+ * password is kept, the form both OpenResty and Apache check.
  *
  * @property int $id
  * @property int $protected_directory_id

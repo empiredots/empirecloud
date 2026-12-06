@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 class SiteLogService
 {
     /**
-     * The logs a website has: Nginx's access and error log, and Apache's
+     * The logs a website has: OpenResty's access and error log, and Apache's
      * error log, where PHP errors end up.
      */
     public const KINDS = ['access', 'error', 'apache-error', 'modsec_audit'];

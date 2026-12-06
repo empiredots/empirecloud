@@ -53,6 +53,16 @@ jobs:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
 
+      - name: OpenResty edge guardrails
+        run: |
+          set -euo pipefail
+          ! rg -n 'nginx\.service|/etc/nginx|/usr/sbin/nginx|configure_nginx|empirehost-nginx' \
+            agent app resources/js tests installer \
+            --glob '!tools/**' \
+            || (echo 'Found stock Debian web edge references; the product must use OpenResty only (/etc/openresty, openresty.service).' && exit 1)
+          ! rg -n 'nginx' installer/setup.sh \
+            || (echo 'installer/setup.sh must not embed the stock web server name; use resolve_openresty_main_conf and debian_stock_web_* helpers.' && exit 1)
+
       - name: Agent checks
         working-directory: agent
         run: make check

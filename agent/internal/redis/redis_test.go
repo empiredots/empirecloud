@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,8 +101,9 @@ func TestProvisionWritesConfUnitAndStarts(t *testing.T) {
 	}
 	// A suspended account's Redis does not start again, also after a reboot or
 	// a re-provision: the web server writes this file on suspend.
-	if !strings.Contains(string(unit), "\nConditionPathExists=!/etc/nginx/empirehost/%i/suspended.inc\n") {
-		t.Errorf("unit should not start while the account is suspended:\n%s", unit)
+	wantSuspended := fmt.Sprintf("\nConditionPathExists=!%s/%%i/suspended.inc\n", m.cfg.OpenrestyDir)
+	if !strings.Contains(string(unit), wantSuspended) {
+		t.Errorf("unit should not start while the account is suspended (want %q):\n%s", wantSuspended, unit)
 	}
 
 	if !rec.ran("/usr/bin/systemctl daemon-reload") {
@@ -347,7 +349,7 @@ func TestRefreshUnitRewritesAnOlderUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	older := strings.Replace(string(current), "ConditionPathExists=!/etc/nginx/empirehost/%i/suspended.inc\n", "", 1)
+	older := strings.Replace(string(current), "ConditionPathExists=!/etc/openresty/empirehost/%i/suspended.inc\n", "", 1)
 	if older == string(current) {
 		t.Fatalf("the unit has no suspended condition:\n%s", current)
 	}
@@ -388,7 +390,7 @@ func TestStopSuspendedStopsOnlySuspendedAccounts(t *testing.T) {
 	m := New(Config{
 		ConfDir:  filepath.Join(base, "etc"),
 		UnitDir:  filepath.Join(base, "systemd"),
-		NginxDir: filepath.Join(base, "nginx"),
+		OpenrestyDir: filepath.Join(base, "openresty"),
 		Run:      rec.run,
 	})
 	ctx := context.Background()
@@ -406,7 +408,7 @@ func TestStopSuspendedStopsOnlySuspendedAccounts(t *testing.T) {
 	// Redis. A file that is no account's conf (or one named like it that is
 	// not a regular file) is never taken for an instance.
 	for _, user := range []string{"ani", "budi", "dewi", "old"} {
-		if err := os.MkdirAll(filepath.Join(m.cfg.NginxDir, user), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(m.cfg.OpenrestyDir, user), 0o755); err != nil {
 			t.Fatal(err)
 		}
 

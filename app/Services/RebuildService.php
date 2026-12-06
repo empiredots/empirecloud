@@ -6,7 +6,7 @@ use App\Models\User;
 
 /**
  * Writes the server's configuration again from the panel's database, like
- * DirectAdmin's rewrite_confs: every website (Nginx, Apache and its PHP
+ * DirectAdmin's rewrite_confs: every website (OpenResty, Apache and its PHP
  * pool), every account's disk quota and crontab, every FTP login's folder
  * every DNS zone, every mail domain and the daily send limits. Each task renders the full state, so a rebuild changes nothing
  * on a server that matches the database, however often it runs.
@@ -39,7 +39,7 @@ class RebuildService
         $this->phpVersions->forget();
 
         // Node.js apps first, so each app's unit is re-rendered and its socket
-        // recreated before the website rebuild re-points Nginx at that socket.
+        // recreated before the website rebuild re-points OpenResty at that socket.
         $nodeApps = $this->nodeApps->reapplyAll($actor);
 
         // Mailbox filters and automatic replies follow their mail domains.

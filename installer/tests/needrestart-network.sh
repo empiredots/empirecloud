@@ -43,7 +43,7 @@ decisions="$(CONF="$work/empirehost.conf" "$perl" -e '
         print "$rc $restart\n";
     }
 ' systemd-networkd.service systemd-resolved.service networking.service ifup@eth0.service \
-    NetworkManager.service dhcpcd.service dbus.service nginx.service ssh.service mariadb.service \
+    NetworkManager.service dhcpcd.service dbus.service openresty.service ssh.service mariadb.service \
     php8.4-fpm.service empirehost-php84@budi.service systemd-journald.service \
     systemd-networkd-wait-online.service 2>&1)" || fail "perl: $decisions"
 
@@ -56,7 +56,7 @@ for unit in systemd-networkd.service systemd-resolved.service networking.service
     expect "$unit" 0
 done
 
-for unit in nginx.service ssh.service mariadb.service php8.4-fpm.service empirehost-php84@budi.service \
+for unit in openresty.service ssh.service mariadb.service php8.4-fpm.service empirehost-php84@budi.service \
     systemd-journald.service systemd-networkd-wait-online.service; do
     expect "$unit" 1
 done

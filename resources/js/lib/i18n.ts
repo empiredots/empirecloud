@@ -4,10 +4,8 @@ import type { ReactNode } from 'react';
 
 /*
  * The panel's text is written in English in the code, like the server's
- * messages. Every other language has a file in lang/ (lang/id.json, the
- * one the server uses too) that maps the English text to its translation;
- * text missing there shows in English. Placeholders use Laravel's syntax:
- * ":name" in the text, { name: value } as the replacements.
+ * messages. Placeholders use Laravel's syntax: ":name" in the text,
+ * { name: value } as the replacements.
  */
 
 declare const translationKey: unique symbol;
@@ -47,7 +45,6 @@ const dictionaries = import.meta.glob<Record<string, string>>('/lang/*.json', {
 /** How each language writes dates and numbers. */
 const intlLocales: Record<string, string> = {
     en: 'en-US',
-    id: 'id-ID',
 };
 
 let currentLocale = 'en';
@@ -83,12 +80,12 @@ export function reloadWhenTheLanguageChanges(): void {
     });
 }
 
-/** The language the panel is shown in, such as "id". */
+/** The language the panel is shown in ("en"). */
 export function currentLanguage(): string {
     return currentLocale;
 }
 
-/** The locale for Intl formatting of dates and numbers, such as "id-ID". */
+/** The locale for Intl formatting of dates and numbers. */
 export function intlLocale(): string {
     return intlLocales[currentLocale] ?? currentLocale;
 }
@@ -206,7 +203,7 @@ function replace(line: string, replacements: NodeReplacements): ReactNode {
 /**
  * Pick the form of a plural text for a count, as Laravel does: an exact
  * ({0}) or ranged ([2,*]) form first, else the language's plural rule
- * (English has one form for 1 and one for the rest; Indonesian one only).
+ * (one form for 1 and one for the rest).
  */
 function choose(line: string, count: number): string {
     const segments = line.split('|');

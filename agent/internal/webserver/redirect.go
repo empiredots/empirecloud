@@ -60,7 +60,7 @@ type Redirect struct {
 var (
 	redirectSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 	// Characters a destination may contain: those of RFC 3986 except
-	// $ ; ' and everything else that means something in an Nginx string.
+	// $ ; ' and everything else that means something in an OpenResty string.
 	destinationPattern = regexp.MustCompile(`^[A-Za-z0-9._~:/?#@!&()*+,=%\[\]-]+$`)
 )
 
@@ -169,7 +169,7 @@ func validateKind(site Site) error {
 	return nil
 }
 
-// redirectData is one redirect as the Nginx vhost template sees it.
+// redirectData is one redirect as the OpenResty vhost template sees it.
 type redirectData struct {
 	Path     string
 	Status   int
@@ -189,7 +189,7 @@ type redirectData struct {
 	Query string
 }
 
-// redirectsData returns the redirects in the order Nginx must see them:
+// redirectsData returns the redirects in the order OpenResty must see them:
 // the first matching regular expression location wins, so longer paths
 // come first and a wildcard on / never hides a more specific redirect.
 func redirectsData(redirects []Redirect) []redirectData {

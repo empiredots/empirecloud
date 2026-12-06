@@ -33,7 +33,7 @@ var (
 )
 
 // phpSettingRules are the settings a website may change and their limits.
-// The time limits stay within the 300 s Nginx, Apache and PHP-FPM give a
+// The time limits stay within the 300 s OpenResty, Apache and PHP-FPM give a
 // request; uploads within the 1 GiB Apache accepts.
 var phpSettingRules = map[string]phpSettingRule{
 	"memory_limit":        {pattern: megabytesPattern, min: 32, max: 4096},
@@ -144,7 +144,7 @@ func phpSettingsData(settings map[string]string) []phpSetting {
 	return data
 }
 
-// clientMaxBodySize returns the largest request body Nginx lets through
+// clientMaxBodySize returns the largest request body OpenResty lets through
 // for a website: 256 MB, or its POST limit when that is larger.
 func clientMaxBodySize(settings map[string]string) string {
 	size := max(256, megabytes(effectivePHPSettings(settings)["post_max_size"]))

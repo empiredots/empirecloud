@@ -56,7 +56,7 @@ const kindLabels: Record<
     error: {
         title: tk('Error'),
         description: tk(
-            'Errors from Nginx: refused requests, trouble reaching Apache and connection problems. Pages that are not found are logged in the access log with status 404.',
+            'Errors from OpenResty: refused requests, trouble reaching Apache and connection problems. Pages that are not found are logged in the access log with status 404.',
         ),
     },
     'apache-error': {

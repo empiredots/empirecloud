@@ -52,21 +52,21 @@ func newEnv(t *testing.T) *testEnv {
 	env.runner.certbot = env.fakeCertbot
 
 	env.cfg = Config{
-		NginxDir:  filepath.Join(base, "etc/nginx/empirehost"),
-		ApacheDir: filepath.Join(base, "etc/apache2/empirehost"),
-		PoolDir:   filepath.Join(base, "etc/empirehost/php-fpm"),
-		GuardDir:  filepath.Join(base, "usr/local/empirehost/guard"),
-		UnitDir:   filepath.Join(base, "etc/systemd/system"),
-		LogDir:    filepath.Join(base, "var/log/empirehost/domains"),
-		LogGroup:  currentGroup(t),
-		RunDir:    "/run/empirehost-php",
-		HomeRoot:  "/home",
-		PHPFPMDir: filepath.Join(base, "usr/sbin"),
+		OpenrestyDir: filepath.Join(base, "etc/openresty/empirehost"),
+		ApacheDir:    filepath.Join(base, "etc/apache2/empirehost"),
+		PoolDir:      filepath.Join(base, "etc/empirehost/php-fpm"),
+		GuardDir:     filepath.Join(base, "usr/local/empirehost/guard"),
+		UnitDir:      filepath.Join(base, "etc/systemd/system"),
+		LogDir:       filepath.Join(base, "var/log/empirehost/domains"),
+		LogGroup:     currentGroup(t),
+		RunDir:       "/run/empirehost-php",
+		HomeRoot:     "/home",
+		PHPFPMDir:    filepath.Join(base, "usr/sbin"),
 		// Set before the other locations below, which stay as they were.
 		CustomCertificateDir: filepath.Join(base, "etc/empirehost/ssl"),
 		IPv6File:             filepath.Join(base, "if_inet6"),
-		SitesDir:             filepath.Join(base, "etc/nginx/sites-enabled"),
-		PanelSnippet:         filepath.Join(base, "etc/nginx/snippets/empirehost-panel.conf"),
+		SitesDir:             filepath.Join(base, "etc/openresty/sites-enabled"),
+		PanelSnippet:         filepath.Join(base, "etc/openresty/snippets/empirehost-panel.conf"),
 		Backend:              "127.0.0.1:8080",
 		TLSBackend:           "127.0.0.1:8444",
 		TLSUpstream:          "empirehost_apache_tls",
@@ -144,8 +144,8 @@ func (e *testEnv) assertMissing(paths ...string) {
 	}
 }
 
-func (e *testEnv) nginxVhost(user, domain string) string {
-	return filepath.Join(e.cfg.NginxDir, user, domain+".conf")
+func (e *testEnv) openrestyVhost(user, domain string) string {
+	return filepath.Join(e.cfg.OpenrestyDir, user, domain+".conf")
 }
 
 func (e *testEnv) apacheVhost(user, domain string) string {
@@ -289,9 +289,9 @@ func assertNotContains(t *testing.T, name, content string, unwanted ...string) {
 }
 
 var reloadBoth = []string{
-	"nginx -t",
+	"openresty -t",
 	"apache2ctl configtest",
-	"systemctl reload nginx",
+	"systemctl reload openresty",
 	"systemctl reload apache2",
 }
 
@@ -336,7 +336,7 @@ func TestApplyDomainSetsUpEverything(t *testing.T) {
 		t.Fatalf("php-fpm -t did not check the installed pool configuration:\n%v", env.runner.pools)
 	}
 
-	for _, path := range []string{env.unitFile("84"), env.poolFile("budi", "8.4"), env.poolSection("budi", "8.4", "example.com"), env.nginxVhost("budi", "example.com"), env.apacheVhost("budi", "example.com")} {
+	for _, path := range []string{env.unitFile("84"), env.poolFile("budi", "8.4"), env.poolSection("budi", "8.4", "example.com"), env.openrestyVhost("budi", "example.com"), env.apacheVhost("budi", "example.com")} {
 		info, err := os.Stat(path)
 		if err != nil || info.Mode().Perm() != 0o644 {
 			t.Fatalf("%s: %v %v, want mode 0644", path, info, err)
@@ -344,10 +344,10 @@ func TestApplyDomainSetsUpEverything(t *testing.T) {
 	}
 
 	for dir, mode := range map[string]fs.FileMode{
-		filepath.Join(env.cfg.NginxDir, "budi"):  0o755,
-		filepath.Join(env.cfg.ApacheDir, "budi"): 0o755,
-		filepath.Join(env.cfg.PoolDir, "8.4"):    0o755,
-		env.cfg.LogDir:                           0o750,
+		filepath.Join(env.cfg.OpenrestyDir, "budi"): 0o755,
+		filepath.Join(env.cfg.ApacheDir, "budi"):    0o755,
+		filepath.Join(env.cfg.PoolDir, "8.4"):       0o755,
+		env.cfg.LogDir:                              0o750,
 	} {
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() || info.Mode().Perm() != mode {
@@ -361,13 +361,13 @@ func TestApplyDomainSetsUpEverything(t *testing.T) {
 	}
 }
 
-func TestNginxVhostLogsWordPressSignInsForFail2ban(t *testing.T) {
+func TestOpenrestyVhostLogsWordPressSignInsForFail2ban(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
 
 	line := "combined if=$empirehost_wordpress_login;"
 
-	if nginx := env.read(env.nginxVhost("budi", "example.com")); strings.Contains(nginx, line) {
+	if vhost := env.read(env.openrestyVhost("budi", "example.com")); strings.Contains(vhost, line) {
 		t.Fatal("logged sign-ins without a log to write them to")
 	}
 
@@ -375,19 +375,19 @@ func TestNginxVhostLogsWordPressSignInsForFail2ban(t *testing.T) {
 	env.manager = New(env.cfg)
 	env.mustApply(budiSite)
 
-	assertContains(t, "nginx vhost", env.read(env.nginxVhost("budi", "example.com")),
+	assertContains(t, "openresty vhost", env.read(env.openrestyVhost("budi", "example.com")),
 		"    access_log /var/log/empirehost/wordpress-login.log "+line+"\n",
 		"access_log "+env.cfg.LogDir+"/example.com.access.log;",
 	)
 }
 
-func TestRenderedNginxVhost(t *testing.T) {
+func TestRenderedOpenrestyVhost(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 
-	assertContains(t, "nginx vhost", nginx,
+	assertContains(t, "openresty vhost", vhost,
 		"    listen 80;\n    server_name example.com www.example.com;\n",
 		"root /home/budi/domains/example.com/public_html;",
 		"access_log "+env.cfg.LogDir+"/example.com.access.log;",
@@ -395,7 +395,7 @@ func TestRenderedNginxVhost(t *testing.T) {
 		"server_tokens off;",
 		"disable_symlinks if_not_owner;",
 		"client_max_body_size 256m;",
-		"include "+env.cfg.NginxDir+"/budi/suspended*.inc;",
+		"include "+env.cfg.OpenrestyDir+"/budi/suspended*.inc;",
 		"location ~ /\\.(?!well-known(?:/|$)) {\n        deny all;\n    }",
 		"|webp|avif|svg|ico|bmp|woff|woff2|ttf|otf|eot|mp4|webm|ogg|mp3|wav|pdf|txt|zip|gz|tgz|rar|7z)$ {\n        try_files $uri @apache;\n    }",
 		"location / {\n        proxy_pass http://127.0.0.1:8080;",
@@ -412,16 +412,16 @@ func TestRenderedNginxVhost(t *testing.T) {
 		"proxy_busy_buffers_size 64k;\n    }",
 	)
 	// "listen 443", not "443": the temporary directory in the paths may hold those digits.
-	assertNotContains(t, "nginx vhost", nginx, "[::]", "listen 443", "<no value>")
+	assertNotContains(t, "openresty vhost", vhost, "[::]", "listen 443", "<no value>")
 
-	if strings.Count(nginx, "proxy_pass") != 2 || strings.Count(nginx, "{") != strings.Count(nginx, "}") {
-		t.Fatalf("unexpected nginx vhost structure:\n%s", nginx)
+	if strings.Count(vhost, "proxy_pass") != 2 || strings.Count(vhost, "{") != strings.Count(vhost, "}") {
+		t.Fatalf("unexpected openresty vhost structure:\n%s", vhost)
 	}
 
 	env.write(env.cfg.IPv6File, "00000000000000000000000000000001 01 80 10 80       lo\n")
 	env.mustApply(budiSite)
 
-	assertContains(t, "nginx vhost with IPv6", env.read(env.nginxVhost("budi", "example.com")),
+	assertContains(t, "openresty vhost with IPv6", env.read(env.openrestyVhost("budi", "example.com")),
 		"    listen 80;\n    listen [::]:80;\n    server_name example.com www.example.com;\n")
 }
 
@@ -435,35 +435,35 @@ func TestSitesWithAddressesOfTheirOwnListenOnlyThere(t *testing.T) {
 	site.IPv4Address = "192.0.2.10"
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost on its own IPv4 address", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost on its own IPv4 address", vhost,
 		"    listen 192.0.2.10:80;\n    listen [::]:80;\n    server_name",
 		"    listen 192.0.2.10:443 ssl http2;\n    listen [::]:443 ssl http2;\n    server_name",
 	)
-	assertNotContains(t, "nginx vhost on its own IPv4 address", nginx, "listen 80;", "listen 443 ssl")
+	assertNotContains(t, "openresty vhost on its own IPv4 address", vhost, "listen 80;", "listen 443 ssl")
 
 	site.IPv6Address = "2001:db8::10"
 	env.mustApply(site)
 
-	nginx = env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost on its own addresses", nginx,
+	vhost = env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost on its own addresses", vhost,
 		"    listen 192.0.2.10:80;\n    listen [2001:db8::10]:80;\n    server_name",
 		"    listen 192.0.2.10:443 ssl http2;\n    listen [2001:db8::10]:443 ssl http2;\n    server_name",
 	)
-	assertNotContains(t, "nginx vhost on its own addresses", nginx, "[::]")
+	assertNotContains(t, "openresty vhost on its own addresses", vhost, "[::]")
 }
 
 func TestWebsitesGetTheAdministratorsAdditions(t *testing.T) {
 	env := newEnv(t)
-	env.manager.cfg.CustomNginx = "/etc/nginx/empirehost-custom/website*.conf"
+	env.manager.cfg.CustomOpenresty = "/etc/openresty/empirehost-custom/website*.conf"
 	env.manager.cfg.CustomApache = "/etc/apache2/empirehost-custom/website*.conf"
 	env.manager.cfg.CustomPHPDir = "/etc/empirehost/php"
 	env.manager.cfg.PoolTemplate = filepath.Join(env.base, "php-fpm-pool.conf")
 	env.write(env.manager.cfg.PoolTemplate, "pm = static\npm.max_children = 4\n")
 	env.mustApply(budiSite)
 
-	assertContains(t, "nginx vhost", env.read(env.nginxVhost("budi", "example.com")),
-		"    server_tokens off;\n\n    # The administrator's additions for every website.\n    include /etc/nginx/empirehost-custom/website*.conf;\n")
+	assertContains(t, "openresty vhost", env.read(env.openrestyVhost("budi", "example.com")),
+		"    server_tokens off;\n\n    # The administrator's additions for every website.\n    include /etc/openresty/empirehost-custom/website*.conf;\n")
 	assertContains(t, "apache vhost", env.read(env.apacheVhost("budi", "example.com")),
 		"    IncludeOptional /etc/apache2/empirehost-custom/website*.conf\n")
 	assertContains(t, "unit", env.read(env.unitFile("84")),
@@ -530,7 +530,7 @@ func TestWebsiteServedFromItsOwnFolder(t *testing.T) {
 		t.Fatalf("folders = %q, want %q", made, want)
 	}
 
-	assertContains(t, "Nginx vhost", env.read(env.nginxVhost("budi", "blog.example.com")), "root /home/budi/domains/example.com/public_html/blog;")
+	assertContains(t, "OpenResty vhost", env.read(env.openrestyVhost("budi", "blog.example.com")), "root /home/budi/domains/example.com/public_html/blog;")
 	assertContains(t, "Apache vhost", env.read(env.apacheVhost("budi", "blog.example.com")), "DocumentRoot /home/budi/domains/example.com/public_html/blog\n")
 
 	// An alias of it serves the same folder.
@@ -684,7 +684,7 @@ func TestRenderedPoolAndUnit(t *testing.T) {
 	assertContains(t, "unit", unit,
 		"After=network.target\n",
 		"ConditionPathExists="+poolDir+"/%i.conf\n",
-		"ConditionPathExists=!"+env.cfg.NginxDir+"/%i/suspended.inc\n",
+		"ConditionPathExists=!"+env.cfg.OpenrestyDir+"/%i/suspended.inc\n",
 		"Type=notify\n",
 		"Slice=empirehost-%i.slice\n",
 		"ExecStart="+env.cfg.PHPFPMDir+"/php-fpm8.4 --nodaemonize --fpm-config "+poolDir+"/%i.conf\n",
@@ -702,7 +702,7 @@ func TestApplyDomainIsIdempotent(t *testing.T) {
 	env.mustApply(budiSite)
 
 	before := map[string]string{}
-	for _, path := range []string{env.unitFile("84"), env.poolFile("budi", "8.4"), env.nginxVhost("budi", "example.com"), env.apacheVhost("budi", "example.com")} {
+	for _, path := range []string{env.unitFile("84"), env.poolFile("budi", "8.4"), env.openrestyVhost("budi", "example.com"), env.apacheVhost("budi", "example.com")} {
 		before[path] = env.read(path)
 	}
 
@@ -752,7 +752,7 @@ func TestApplyDomainRestartsPoolsOnANewUnit(t *testing.T) {
 
 func TestApplyDomainKeepsPHPOfASuspendedAccountStopped(t *testing.T) {
 	env := newEnv(t)
-	env.write(filepath.Join(env.cfg.NginxDir, "budi/suspended.inc"), "return 503;\n")
+	env.write(filepath.Join(env.cfg.OpenrestyDir, "budi/suspended.inc"), "return 503;\n")
 
 	env.mustApply(budiSite)
 
@@ -773,7 +773,7 @@ func TestApplyDomainRefusesARejectedPool(t *testing.T) {
 	}
 
 	env.assertCalls("systemctl daemon-reload", "php-fpm8.4 -t --fpm-config .budi.conf.tmp")
-	env.assertMissing(env.poolFile("budi", "8.4"), env.nginxVhost("budi", "example.com"))
+	env.assertMissing(env.poolFile("budi", "8.4"), env.openrestyVhost("budi", "example.com"))
 
 	entries, _ := os.ReadDir(filepath.Join(env.cfg.PoolDir, "8.4"))
 	if len(entries) != 0 {
@@ -784,7 +784,7 @@ func TestApplyDomainRefusesARejectedPool(t *testing.T) {
 }
 
 func TestApplyDomainRollsBackARejectedNewVhost(t *testing.T) {
-	for _, failing := range []string{"nginx -t", "apache2ctl configtest"} {
+	for _, failing := range []string{"openresty -t", "apache2ctl configtest"} {
 		env := newEnv(t)
 		env.runner.fail = []string{failing}
 
@@ -793,7 +793,7 @@ func TestApplyDomainRollsBackARejectedNewVhost(t *testing.T) {
 			t.Fatalf("%s failing: got %v, want ErrConfigRejected", failing, err)
 		}
 
-		env.assertMissing(env.nginxVhost("budi", "example.com"), env.apacheVhost("budi", "example.com"))
+		env.assertMissing(env.openrestyVhost("budi", "example.com"), env.apacheVhost("budi", "example.com"))
 
 		for _, call := range env.runner.calls {
 			if strings.HasPrefix(call, "systemctl reload ") {
@@ -809,10 +809,10 @@ func TestApplyDomainRestoresTheVhostsARejectedChangeReplaced(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 	apache := env.read(env.apacheVhost("budi", "example.com"))
 
-	// IPv6 appearing changes the Nginx vhost, which Apache then rejects.
+	// IPv6 appearing changes the OpenResty vhost, which Apache then rejects.
 	env.write(env.cfg.IPv6File, "00000000000000000000000000000001 01 80 10 80       lo\n")
 	env.runner.fail = []string{"apache2ctl"}
 	env.runner.reset()
@@ -821,11 +821,11 @@ func TestApplyDomainRestoresTheVhostsARejectedChangeReplaced(t *testing.T) {
 		t.Fatalf("got %v, want ErrConfigRejected", err)
 	}
 
-	if env.read(env.nginxVhost("budi", "example.com")) != nginx || env.read(env.apacheVhost("budi", "example.com")) != apache {
+	if env.read(env.openrestyVhost("budi", "example.com")) != vhost || env.read(env.apacheVhost("budi", "example.com")) != apache {
 		t.Fatal("the previous vhosts were not restored")
 	}
 
-	env.assertCalls("systemctl is-active --quiet empirehost-php84@budi.service", "nginx -t", "apache2ctl configtest")
+	env.assertCalls("systemctl is-active --quiet empirehost-php84@budi.service", "openresty -t", "apache2ctl configtest")
 }
 
 func TestApplyDomainReportsFolderProblems(t *testing.T) {
@@ -906,8 +906,8 @@ func TestRemoveDomainKeepsOtherDomainsAndReloads(t *testing.T) {
 	env.assertCalls(append(slices.Clone(reloadBoth), "systemctl is-active --quiet empirehost-php84@budi.service", "systemctl reload-or-restart empirehost-php84@budi.service")...)
 	env.assertMissing(env.poolSection("budi", "8.4", "example.com"))
 	env.read(env.poolSection("budi", "8.4", "budi.id"))
-	env.assertMissing(env.nginxVhost("budi", "example.com"), env.apacheVhost("budi", "example.com"))
-	env.read(env.nginxVhost("budi", "budi.id"))
+	env.assertMissing(env.openrestyVhost("budi", "example.com"), env.apacheVhost("budi", "example.com"))
+	env.read(env.openrestyVhost("budi", "budi.id"))
 	env.read(env.apacheVhost("budi", "budi.id"))
 	env.read(env.poolFile("budi", "8.4"))
 
@@ -932,18 +932,18 @@ func TestRemoveDomainWithoutConfigSucceeds(t *testing.T) {
 func TestRemoveDomainRestoresTheVhostsWhenRejected(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 	env.write(filepath.Join(env.cfg.LogDir, "example.com.access.log"), "log\n")
 
-	env.runner.fail = []string{"nginx -t"}
+	env.runner.fail = []string{"openresty -t"}
 
 	err := env.manager.RemoveDomain(context.Background(), "budi", "example.com")
 	if !errors.Is(err, ErrConfigRejected) {
 		t.Fatalf("got %v, want ErrConfigRejected", err)
 	}
 
-	if env.read(env.nginxVhost("budi", "example.com")) != nginx {
-		t.Fatal("the Nginx vhost was not restored")
+	if env.read(env.openrestyVhost("budi", "example.com")) != vhost {
+		t.Fatal("the OpenResty vhost was not restored")
 	}
 
 	env.read(env.apacheVhost("budi", "example.com"))
@@ -1030,18 +1030,18 @@ func TestSuspendAccountServesTheSuspendedPageAndStopsPHP(t *testing.T) {
 	}
 
 	env.assertCalls(
-		"nginx -t",
-		"systemctl reload nginx",
+		"openresty -t",
+		"systemctl reload openresty",
 		"systemctl stop empirehost-php83@budi.service",
 		"systemctl stop empirehost-php84@budi.service",
 	)
 
-	page := env.read(filepath.Join(env.cfg.NginxDir, "budi/suspended.inc"))
+	page := env.read(filepath.Join(env.cfg.OpenrestyDir, "budi/suspended.inc"))
 	assertContains(t, "suspended.inc", page, "default_type text/html;\n", "return 503 '<!doctype html>", "temporarily unavailable", "</html>';\n")
 	assertNotContains(t, "suspended.inc", page, "$")
 
 	// The vhosts include it through a glob.
-	matches, err := filepath.Glob(filepath.Join(env.cfg.NginxDir, "budi/suspended*.inc"))
+	matches, err := filepath.Glob(filepath.Join(env.cfg.OpenrestyDir, "budi/suspended*.inc"))
 	if err != nil || len(matches) != 1 {
 		t.Fatalf("the vhost include glob matches %v (%v)", matches, err)
 	}
@@ -1059,13 +1059,13 @@ func TestSuspendAccountWithoutWebsitesSucceeds(t *testing.T) {
 		t.Fatalf("suspend failed: %v", err)
 	}
 
-	env.assertCalls("nginx -t", "systemctl reload nginx")
+	env.assertCalls("openresty -t", "systemctl reload openresty")
 }
 
-func TestSuspendAccountRollsBackWhenNginxRejectsIt(t *testing.T) {
+func TestSuspendAccountRollsBackWhenOpenRestyRejectsIt(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
-	env.runner.fail = []string{"nginx -t"}
+	env.runner.fail = []string{"openresty -t"}
 	env.runner.reset()
 
 	err := env.manager.SuspendAccount(context.Background(), "budi")
@@ -1073,8 +1073,8 @@ func TestSuspendAccountRollsBackWhenNginxRejectsIt(t *testing.T) {
 		t.Fatalf("got %v, want ErrConfigRejected", err)
 	}
 
-	env.assertMissing(filepath.Join(env.cfg.NginxDir, "budi/suspended.inc"))
-	env.assertCalls("nginx -t")
+	env.assertMissing(filepath.Join(env.cfg.OpenrestyDir, "budi/suspended.inc"))
+	env.assertCalls("openresty -t")
 }
 
 func TestUnsuspendAccountRemovesThePageAndStartsPHP(t *testing.T) {
@@ -1094,8 +1094,8 @@ func TestUnsuspendAccountRemovesThePageAndStartsPHP(t *testing.T) {
 		t.Fatalf("unsuspend failed: %v", err)
 	}
 
-	env.assertCalls("nginx -t", "systemctl reload nginx", "systemctl start empirehost-php84@budi.service")
-	env.assertMissing(filepath.Join(env.cfg.NginxDir, "budi/suspended.inc"))
+	env.assertCalls("openresty -t", "systemctl reload openresty", "systemctl start empirehost-php84@budi.service")
+	env.assertMissing(filepath.Join(env.cfg.OpenrestyDir, "budi/suspended.inc"))
 
 	// A domain applied after unsuspending starts PHP normally again.
 	env.runner.reset()
@@ -1142,7 +1142,7 @@ func TestRemoveAccountRemovesItsWebsitesPoolsAndLogs(t *testing.T) {
 	}, reloadBoth...)...)
 
 	env.assertMissing(
-		filepath.Join(env.cfg.NginxDir, "budi"),
+		filepath.Join(env.cfg.OpenrestyDir, "budi"),
 		filepath.Join(env.cfg.ApacheDir, "budi"),
 		env.poolFile("budi", "8.4"),
 		env.poolFile("budi", "8.3"),
@@ -1155,7 +1155,7 @@ func TestRemoveAccountRemovesItsWebsitesPoolsAndLogs(t *testing.T) {
 		}
 	}
 
-	env.read(env.nginxVhost("sari", "example.com.au"))
+	env.read(env.openrestyVhost("sari", "example.com.au"))
 	env.read(env.apacheVhost("sari", "example.com.au"))
 	env.read(env.poolFile("sari", "8.4"))
 	env.read(env.unitFile("84"))
@@ -1187,7 +1187,7 @@ func TestRemoveAccountRestoresTheVhostsWhenRejected(t *testing.T) {
 		t.Fatalf("got %v, want ErrConfigRejected", err)
 	}
 
-	env.read(env.nginxVhost("budi", "example.com"))
+	env.read(env.openrestyVhost("budi", "example.com"))
 	env.read(env.apacheVhost("budi", "example.com"))
 	env.read(filepath.Join(env.cfg.LogDir, "example.com.access.log"))
 }
@@ -1200,10 +1200,10 @@ func TestUsedByOtherAccount(t *testing.T) {
 		t.Fatalf("empty server: used = %v, %v", used, err)
 	}
 
-	env.write(env.nginxVhost("budi", "example.com"), "")
-	env.write(env.nginxVhost("sari", "www.toko.id"), "")
-	env.write(env.nginxVhost("sari", "blog.id"), "")
-	env.write(filepath.Join(env.cfg.NginxDir, "stray.conf"), "")
+	env.write(env.openrestyVhost("budi", "example.com"), "")
+	env.write(env.openrestyVhost("sari", "www.toko.id"), "")
+	env.write(env.openrestyVhost("sari", "blog.id"), "")
+	env.write(filepath.Join(env.cfg.OpenrestyDir, "stray.conf"), "")
 
 	tests := []struct {
 		domain, user string
@@ -1280,7 +1280,7 @@ func TestDefaultConfigUsesTheServerLayout(t *testing.T) {
 		t.Fatalf("unexpected unit path %s", manager.unitTemplate("8.4"))
 	}
 
-	if manager.nginxVhost("budi", "example.com") != "/etc/nginx/empirehost/budi/example.com.conf" ||
+	if manager.openrestyVhost("budi", "example.com") != "/etc/openresty/empirehost/budi/example.com.conf" ||
 		manager.apacheVhost("budi", "example.com") != "/etc/apache2/empirehost/budi/example.com.conf" ||
 		manager.poolFile("budi", "8.4") != "/etc/empirehost/php-fpm/8.4/budi.conf" {
 		t.Fatal("unexpected config paths")

@@ -55,7 +55,7 @@ class RebuildWebCommandTest extends TestCase
 
     public function test_it_reprovisions_enabled_node_apps_so_the_socket_exists_after_the_rebuild()
     {
-        // setup.sh runs this on every upgrade; it re-points Nginx at each Node
+        // setup.sh runs this on every upgrade; it re-points OpenResty at each Node
         // app's socket, so it must re-provision the apps or the socket would be
         // missing after an upgrade that changed how apps are served.
         Queue::fake();

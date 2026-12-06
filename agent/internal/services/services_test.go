@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"empirehost/agent/internal/edge"
 )
 
 // fakeSystemd answers systemctl and the configuration tests like a server
@@ -115,12 +117,12 @@ func TestStatusReadsEveryServiceAndThePools(t *testing.T) {
 		byUnit[status.Unit] = status
 	}
 
-	if len(report.Services) != len(Catalog()) || report.Services[0].Unit != "nginx.service" {
+	if len(report.Services) != len(Catalog()) || report.Services[0].Unit != "openresty.service" {
 		t.Fatalf("services = %+v", report.Services)
 	}
 
-	if s := byUnit["nginx.service"]; s.Active != "active" || s.Since != 1794148994 || s.Memory != 20787200 || !s.Enabled || s.MainPID != 1108 {
-		t.Fatalf("nginx = %+v", s)
+	if s := byUnit["openresty.service"]; s.Active != "active" || s.Since != 1794148994 || s.Memory != 20787200 || !s.Enabled || s.MainPID != 1108 {
+		t.Fatalf("openresty = %+v", s)
 	}
 
 	if byUnit["postfix.service"].Memory != 0 || byUnit["opendkim.service"].Active != "failed" {
@@ -144,7 +146,7 @@ func TestActOnlyAllowsWhatIsSafe(t *testing.T) {
 	}{
 		{"sshd.service", ActionRestart, "unknown_service"},
 		{"empirehostd.service", ActionRestart, "not_allowed"},
-		{"nginx.service", ActionStop, "not_allowed"},
+		{"openresty.service", ActionStop, "not_allowed"},
 		{"mariadb.service", ActionStop, "not_allowed"},
 		{"cron.service", "kill", "not_allowed"},
 	} {
@@ -169,12 +171,12 @@ func TestActTestsTheConfigurationAndKeepsThePanelReachable(t *testing.T) {
 	f := newFakeSystemd()
 	f.testFails = true
 
-	err := newManager(f, &now).Act(context.Background(), "nginx.service", ActionRestart)
+	err := newManager(f, &now).Act(context.Background(), "openresty.service", ActionRestart)
 	if refused, ok := AsError(err); !ok || refused.Reason != "config_invalid" || !strings.Contains(refused.Message, "Syntax error") || strings.Contains(refused.Message, "line four") {
 		t.Fatalf("restart with a broken configuration = %v", err)
 	}
 
-	if slices.Contains(f.calls, systemctlProgram+" --no-block restart nginx.service") {
+	if slices.Contains(f.calls, systemctlProgram+" --no-block restart openresty.service") {
 		t.Fatal("restarted despite the failed test")
 	}
 
@@ -182,7 +184,7 @@ func TestActTestsTheConfigurationAndKeepsThePanelReachable(t *testing.T) {
 		unit, action string
 		want         []string
 	}{
-		{"nginx.service", ActionRestart, []string{nginxProgram + " -t", systemctlProgram + " --no-block restart nginx.service"}},
+		{"openresty.service", ActionRestart, []string{edge.Binary + " -t", systemctlProgram + " --no-block restart openresty.service"}},
 		{"apache2.service", ActionReload, []string{apachectlProgram + " configtest", systemctlProgram + " reload apache2.service"}},
 		{"pure-ftpd-mysql.service", ActionStop, []string{systemctlProgram + " stop pure-ftpd-mysql.service", systemctlProgram + " disable pure-ftpd-mysql.service"}},
 		{"pure-ftpd-mysql.service", ActionStart, []string{systemctlProgram + " reset-failed pure-ftpd-mysql.service", systemctlProgram + " enable pure-ftpd-mysql.service", systemctlProgram + " start pure-ftpd-mysql.service"}},

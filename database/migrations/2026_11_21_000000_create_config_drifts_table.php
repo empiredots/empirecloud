@@ -13,7 +13,7 @@ return new class extends Migration
             // The account the config belongs to, for the re-apply; null for
             // server-wide config such as the ModSecurity engine.
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
-            // The target kind, e.g. nginx-vhost / php-pool / dns-zone /
+            // The target kind, e.g. openresty-vhost / php-pool / dns-zone /
             // mail-sieve / waf-engine.
             $table->string('kind');
             // The on-disk path (or logical name) that drifted; unique so a

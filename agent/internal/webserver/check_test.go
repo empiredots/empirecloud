@@ -27,7 +27,7 @@ func TestCheckDomainDetectsAHandEditedVhost(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
 
-	path := env.nginxVhost("budi", "example.com")
+	path := env.openrestyVhost("budi", "example.com")
 	original := env.read(path)
 	env.write(path, original+"\n# hand edit\n")
 

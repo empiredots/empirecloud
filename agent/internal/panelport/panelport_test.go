@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"empirehost/agent/internal/edge"
 )
 
 const panelSite = `# empirehost control panel.
@@ -26,14 +28,14 @@ type env struct {
 	calls   []string
 	now     time.Time
 	busy    map[int]bool
-	nginxOK bool
+	openrestyOK bool
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 
 	dir := t.TempDir()
-	e := &env{t: t, now: time.Date(2026, 11, 11, 8, 0, 0, 0, time.UTC), busy: map[int]bool{}, nginxOK: true}
+	e := &env{t: t, now: time.Date(2026, 11, 11, 8, 0, 0, 0, time.UTC), busy: map[int]bool{}, openrestyOK: true}
 	e.cfg = Config{
 		SiteFile:  filepath.Join(dir, "empirehost.conf"),
 		TrialFile: filepath.Join(dir, "empirehost-panel-trial.conf"),
@@ -55,7 +57,7 @@ func newEnv(t *testing.T) *env {
 func (e *env) run(_ context.Context, program string, args ...string) ([]byte, error) {
 	e.calls = append(e.calls, filepath.Base(program)+" "+strings.Join(args, " "))
 
-	if program == nginxProgram && !e.nginxOK {
+	if program == edge.Binary && !e.openrestyOK {
 		return []byte("emerg"), errors.New("exit status 1")
 	}
 
@@ -97,7 +99,7 @@ func TestOpenServesThePanelOnTheNewPortToo(t *testing.T) {
 		t.Fatalf("trial site still mentions 2222:\n%s", site)
 	}
 
-	if !slices.Equal(e.calls, []string{"nginx -t", "systemctl reload nginx"}) {
+	if !slices.Equal(e.calls, []string{"openresty -t", "systemctl reload openresty"}) {
 		t.Fatalf("calls = %q", e.calls)
 	}
 
@@ -136,7 +138,7 @@ func TestOpenRefusesPortsThatCannotBeThePanels(t *testing.T) {
 	}
 
 	if exists(e.cfg.TrialFile) || len(e.calls) != 0 {
-		t.Fatalf("a refused port touched Nginx: %q", e.calls)
+		t.Fatalf("a refused port touched OpenResty: %q", e.calls)
 	}
 
 	if _, err := e.manager().Open(context.Background(), 8443); err != nil {
@@ -148,9 +150,9 @@ func TestOpenRefusesPortsThatCannotBeThePanels(t *testing.T) {
 	}
 }
 
-func TestOpenTakesBackWhatNginxRejects(t *testing.T) {
+func TestOpenTakesBackWhatOpenRestyRejects(t *testing.T) {
 	e := newEnv(t)
-	e.nginxOK = false
+	e.openrestyOK = false
 
 	if _, err := e.manager().Open(context.Background(), 8443); !errors.Is(err, ErrConfigRejected) {
 		t.Fatalf("err = %v, want ErrConfigRejected", err)

@@ -26,8 +26,8 @@ class ConfigDriftTest extends TestCase
             'status' => TaskStatus::Success,
             'payload' => ['username' => $account->username, 'domain' => 'example.com', 'php_version' => '8.4'],
             'output' => ['targets' => [[
-                'kind' => 'nginx-vhost',
-                'path' => '/etc/nginx/empirehost/'.$account->username.'/example.com.conf',
+                'kind' => 'openresty-vhost',
+                'path' => '/etc/openresty/empirehost/'.$account->username.'/example.com.conf',
                 'drifted' => $drifted,
                 'missing' => false,
                 'diff' => $drifted ? "-old\n+new\n" : '',
@@ -45,7 +45,7 @@ class ConfigDriftTest extends TestCase
         $service->recordResult($this->checkTask($account, true));
 
         $this->assertDatabaseHas(ConfigDrift::class, [
-            'kind' => 'nginx-vhost',
+            'kind' => 'openresty-vhost',
             'apply_action' => 'web.apply_domain',
             'user_id' => $account->id,
         ]);
@@ -65,7 +65,7 @@ class ConfigDriftTest extends TestCase
             'action' => 'web.apply_domain',
             'user_id' => $account->id,
             'status' => TaskStatus::Success,
-            'output' => ['targets' => [['kind' => 'nginx-vhost', 'path' => '/x', 'drifted' => true]]],
+            'output' => ['targets' => [['kind' => 'openresty-vhost', 'path' => '/x', 'drifted' => true]]],
         ])->save();
 
         app(DriftService::class)->recordResult($task);
@@ -80,8 +80,8 @@ class ConfigDriftTest extends TestCase
 
         $drift = ConfigDrift::query()->create([
             'user_id' => $account->id,
-            'kind' => 'nginx-vhost',
-            'path' => '/etc/nginx/empirehost/x/example.com.conf',
+            'kind' => 'openresty-vhost',
+            'path' => '/etc/openresty/empirehost/x/example.com.conf',
             'apply_action' => 'web.apply_domain',
             'payload' => ['username' => $account->username, 'domain' => 'example.com', 'php_version' => '8.4'],
             'missing' => false,
@@ -120,8 +120,8 @@ class ConfigDriftTest extends TestCase
 
         ConfigDrift::query()->create([
             'user_id' => $account->id,
-            'kind' => 'nginx-vhost',
-            'path' => '/etc/nginx/empirehost/x/example.com.conf',
+            'kind' => 'openresty-vhost',
+            'path' => '/etc/openresty/empirehost/x/example.com.conf',
             'apply_action' => 'web.apply_domain',
             'payload' => [],
             'missing' => false,

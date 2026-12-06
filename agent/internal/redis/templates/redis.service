@@ -6,7 +6,7 @@ After=network.target
 ConditionPathExists={{.ConfDir}}/%i.conf
 # The Redis of a suspended account stays stopped, also after a reboot or a
 # re-provision; empirehostd starts it again when the account is unsuspended.
-ConditionPathExists=!{{.NginxDir}}/%i/suspended.inc
+ConditionPathExists=!{{.OpenrestyDir}}/%i/suspended.inc
 
 [Service]
 Type=notify

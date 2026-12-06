@@ -18,8 +18,8 @@ func configFileEnv(t *testing.T, fail string) map[string]rpc.Method {
 
 	base := t.TempDir()
 	cfg := sysfiles.Config{
-		NginxHTTP:     filepath.Join(base, "empirehost-custom.conf"),
-		NginxWebsite:  filepath.Join(base, "website.conf"),
+		OpenrestyHTTP: filepath.Join(base, "empirehost-custom.conf"),
+		OpenrestyWebsite: filepath.Join(base, "website.conf"),
 		ApacheWebsite: filepath.Join(base, "apache.conf"),
 		PHPDir:        filepath.Join(base, "php"),
 		MariaDB:       filepath.Join(base, "mariadb.cnf"),
@@ -75,40 +75,40 @@ func TestAConfigFileIsReadWrittenAndRestored(t *testing.T) {
 		t.Fatalf("list = %v, %v", list, err)
 	}
 
-	read, err := callConfigFile(t, methods, "system.file_read", map[string]string{"file": "nginx-http"})
+	read, err := callConfigFile(t, methods, "system.file_read", map[string]string{"file": "openresty-http"})
 	if err != nil || read["content"] != "" {
 		t.Fatalf("read = %v, %v", read, err)
 	}
 
-	written, err := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "nginx-http", "content": "gzip on;\n", "hash": read["hash"]})
+	written, err := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "openresty-http", "content": "gzip on;\n", "hash": read["hash"]})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	again, _ := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "nginx-http", "content": "gzip off;\n", "hash": written["hash"]})
-	read, _ = callConfigFile(t, methods, "system.file_read", map[string]string{"file": "nginx-http"})
+	again, _ := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "openresty-http", "content": "gzip off;\n", "hash": written["hash"]})
+	read, _ = callConfigFile(t, methods, "system.file_read", map[string]string{"file": "openresty-http"})
 	backup := read["backups"].([]any)[0].(map[string]any)["id"]
 
-	if _, err := callConfigFile(t, methods, "system.file_restore", map[string]any{"file": "nginx-http", "backup": backup, "hash": again["hash"]}); err != nil {
+	if _, err := callConfigFile(t, methods, "system.file_restore", map[string]any{"file": "openresty-http", "backup": backup, "hash": again["hash"]}); err != nil {
 		t.Fatal(err)
 	}
 
-	read, _ = callConfigFile(t, methods, "system.file_read", map[string]string{"file": "nginx-http"})
+	read, _ = callConfigFile(t, methods, "system.file_read", map[string]string{"file": "openresty-http"})
 	if read["content"] != "gzip on;\n" {
 		t.Errorf("content = %q", read["content"])
 	}
 }
 
 func TestConfigFileFailuresAreExplained(t *testing.T) {
-	methods := configFileEnv(t, "nginx")
-	read, _ := callConfigFile(t, methods, "system.file_read", map[string]string{"file": "nginx-http"})
+	methods := configFileEnv(t, "openresty")
+	read, _ := callConfigFile(t, methods, "system.file_read", map[string]string{"file": "openresty-http"})
 
-	_, err := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "nginx-http", "content": "bogus;\n", "hash": read["hash"]})
-	if agentErr := assertCode(t, err, rpc.CodeActionFailed); agentErr.Message != "nginx rejected the change: nginx: bad" {
+	_, err := callConfigFile(t, methods, "system.file_write", map[string]any{"file": "openresty-http", "content": "bogus;\n", "hash": read["hash"]})
+	if agentErr := assertCode(t, err, rpc.CodeActionFailed); agentErr.Message != "openresty rejected the change: openresty: bad" {
 		t.Errorf("message = %q", agentErr.Message)
 	}
 
-	_, err = callConfigFile(t, methods, "system.file_write", map[string]any{"file": "nginx-http", "content": "x;\n", "hash": "stale"})
+	_, err = callConfigFile(t, methods, "system.file_write", map[string]any{"file": "openresty-http", "content": "x;\n", "hash": "stale"})
 	if agentErr := assertCode(t, err, rpc.CodeActionFailed); agentErr.Message != "the file changed since it was opened; open it again" {
 		t.Errorf("message = %q", agentErr.Message)
 	}
@@ -116,6 +116,6 @@ func TestConfigFileFailuresAreExplained(t *testing.T) {
 	_, err = callConfigFile(t, methods, "system.file_read", map[string]string{"file": "/etc/shadow"})
 	assertCode(t, err, rpc.CodeInvalidParams)
 
-	_, err = callConfigFile(t, methods, "system.file_write", map[string]any{"file": "nginx-http", "content": "x", "hash": "", "path": "/etc/passwd"})
+	_, err = callConfigFile(t, methods, "system.file_write", map[string]any{"file": "openresty-http", "content": "x", "hash": "", "path": "/etc/passwd"})
 	assertCode(t, err, rpc.CodeInvalidParams)
 }

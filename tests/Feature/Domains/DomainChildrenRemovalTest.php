@@ -75,7 +75,7 @@ class DomainChildrenRemovalTest extends TestCase
         $this->actingAs($account)->delete(route('domains.destroy', $domain));
 
         $this->runRemoval('example.net');
-        $this->runRemoval('blog.example.com', new AgentException('nginx -t failed'));
+        $this->runRemoval('blog.example.com', new AgentException('openresty -t failed'));
 
         $this->assertNull($pointer->fresh());
         $this->assertSame(DomainStatus::Failed, $subdomain->fresh()->status);

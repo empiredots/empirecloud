@@ -426,7 +426,7 @@ export default function ServicesIndex({ report, error, drift }: Props) {
                         </DialogTitle>
                         <DialogDescription>
                             {t(
-                                "The Nginx, Apache and PHP configuration of every website, and the disk quota, crontab and FTP folders of every account, are rewritten from the panel's database. Use this when a configuration file was deleted or changed by hand. Websites keep running throughout.",
+                                "The OpenResty, Apache and PHP configuration of every website, and the disk quota, crontab and FTP folders of every account, are rewritten from the panel's database. Use this when a configuration file was deleted or changed by hand. Websites keep running throughout.",
                             )}
                         </DialogDescription>
                     </DialogHeader>
@@ -548,8 +548,8 @@ function ServiceRow({
 
 function kindLabel(kind: string): string {
     switch (kind) {
-        case 'nginx-vhost':
-            return t('Nginx vhost');
+        case 'openresty-vhost':
+            return t('OpenResty vhost');
         case 'apache-vhost':
             return t('Apache vhost');
         case 'php-pool':

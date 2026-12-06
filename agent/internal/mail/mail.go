@@ -112,10 +112,10 @@ type Config struct {
 	// blocks; PostfixSNIMap is Postfix's tls_server_sni_maps source.
 	DovecotSNIFile string
 	PostfixSNIMap  string
-	// NginxMailDir holds one Nginx server block per mail.<domain> with a
+	// OpenrestyMailDir holds one OpenResty server block per mail.<domain> with a
 	// certificate (ApplySNI). Empty skips webmail vhosts.
-	NginxMailDir string
-	// InstallDir is the release root Nginx serves /webmail/ from (/current).
+	OpenrestyMailDir string
+	// InstallDir is the release root OpenResty serves /webmail/ from (/current).
 	InstallDir string
 	// LogDir is where per-name webmail access and error logs go.
 	LogDir string
@@ -151,7 +151,7 @@ func DefaultConfig() Config {
 		SNIDir:         "/etc/empirehost/ssl/mail",
 		DovecotSNIFile: "/etc/dovecot/empirehost-sni.conf",
 		PostfixSNIMap:  "/etc/postfix/empirehost/sni",
-		NginxMailDir:   "/etc/nginx/empirehost-mail",
+		OpenrestyMailDir:   "/etc/openresty/empirehost-mail",
 		InstallDir:     "/usr/local/empirehost/current",
 		LogDir:         "/var/log/empirehost",
 		IPv6File:       "/proc/net/if_inet6",

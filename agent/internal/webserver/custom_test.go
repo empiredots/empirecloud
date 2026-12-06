@@ -367,13 +367,13 @@ func TestSwitchingBetweenLetsEncryptAndACustomCertificate(t *testing.T) {
 	env.mustApply(custom)
 
 	dir := filepath.Join(env.cfg.CustomCertificateDir, "example.com")
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost", vhost,
 		"ssl_certificate "+dir+"/fullchain.pem;",
 		"ssl_certificate_key "+dir+"/privkey.pem;",
 		"return 301 https://$host$request_uri;",
 	)
-	assertNotContains(t, "nginx vhost", nginx, env.cfg.LetsEncryptDir)
+	assertNotContains(t, "openresty vhost", vhost, env.cfg.LetsEncryptDir)
 
 	// The Let's Encrypt certificate it no longer uses is gone, so certbot
 	// stops renewing it.
@@ -384,7 +384,7 @@ func TestSwitchingBetweenLetsEncryptAndACustomCertificate(t *testing.T) {
 	env.runner.reset()
 	env.mustApply(sslSite(true))
 
-	assertContains(t, "nginx vhost", env.read(env.nginxVhost("budi", "example.com")),
+	assertContains(t, "openresty vhost", env.read(env.openrestyVhost("budi", "example.com")),
 		"ssl_certificate "+env.cfg.LetsEncryptDir+"/live/example.com/fullchain.pem;")
 	env.assertMissing(dir)
 }

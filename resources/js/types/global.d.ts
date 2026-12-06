@@ -12,9 +12,9 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
-            /** The language the panel is shown in, such as "id". */
+            /** The language the panel is shown in ("en"). */
             locale: string;
-            /** The languages the panel can be shown in, each named in itself. */
+            /** Available panel languages (English only). */
             locales: { value: string; label: string }[];
             sidebarOpen: boolean;
             /** A reseller's look of the panel, or null for EmpireHost's. */

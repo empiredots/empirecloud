@@ -271,15 +271,10 @@ class DnsService
 
             if (! $external && ! $zone->records()->where('name', $domain->name)->where('type', 'MX')->exists()) {
                 $zone->records()->create($this->record($domain->name, 'MX', "mail.{$domain->name}", 10));
-
-                $ip = $this->publicIp();
-
-                if ($ip !== null && ! $zone->records()->where('name', "mail.{$domain->name}")->exists()) {
-                    $zone->records()->create($this->record("mail.{$domain->name}", 'A', $ip));
-                }
             }
 
             if (! $external) {
+                $this->ensureMailHostARecords($zone, $domain->name, $this->publicIp());
                 $this->addMailClientRecords($zone, $domain->name);
             }
 
@@ -339,14 +334,7 @@ class DnsService
                 $changed = true;
             } elseif ($to === null && ! $exchangers()->exists()) {
                 $zone->records()->create($this->record($name, 'MX', "mail.{$name}", 10));
-
-                $ip = $this->publicIp();
-
-                if ($ip !== null && ! $zone->records()->where('name', "mail.{$name}")->exists()) {
-                    $zone->records()->create($this->record("mail.{$name}", 'A', $ip));
-                }
-
-                $changed = true;
+                $changed = $this->ensureMailHostARecords($zone, $name, $this->publicIp()) || true;
             }
 
             if ($changed && $zone->account->status !== AccountStatus::Pending) {
@@ -1001,6 +989,26 @@ class DnsService
         }
 
         return $records;
+    }
+
+    private function ensureMailHostARecords(DnsZone $zone, string $domainName, ?string $ip): bool
+    {
+        if ($ip === null) {
+            return false;
+        }
+
+        $changed = false;
+
+        foreach (['mail', 'webmail'] as $prefix) {
+            $host = "{$prefix}.{$domainName}";
+
+            if (! $zone->records()->where('name', $host)->exists()) {
+                $zone->records()->create($this->record($host, 'A', $ip));
+                $changed = true;
+            }
+        }
+
+        return $changed;
     }
 
     /**

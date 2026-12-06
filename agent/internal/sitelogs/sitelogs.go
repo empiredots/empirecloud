@@ -1,10 +1,10 @@
 // Package sitelogs reads the logs of the accounts' websites for the panel:
 // the end of a log, a download of every log kept, and a GoAccess report of
-// the visits. Nginx writes <domain>.access.log and <domain>.error.log to
+// the visits. OpenResty writes <domain>.access.log and <domain>.error.log to
 // LogDir, Apache <domain>.apache-error.log; logrotate keeps 14 days of
 // them (.1, then .2.gz and up).
 //
-// A log is only read for the account whose Nginx vhost the domain has, so
+// A log is only read for the account whose OpenResty vhost the domain has, so
 // one account never reads the visitors of another's website.
 package sitelogs
 
@@ -61,8 +61,8 @@ var ErrNoVisits = errors.New("the website has no visits in its logs yet")
 type Config struct {
 	// LogDir holds the websites' logs.
 	LogDir string
-	// NginxDir holds the vhosts, <NginxDir>/<user>/<domain>.conf.
-	NginxDir string
+	// OpenrestyDir holds the vhosts, <OpenrestyDir>/<user>/<domain>.conf.
+	OpenrestyDir string
 	// GoAccess writes the HTML report of the access log lines read from
 	// input to report.
 	GoAccess func(ctx context.Context, input io.Reader, title string, report io.Writer) error
@@ -222,7 +222,7 @@ func (m *Manager) logPath(user, domain, kind string) (string, error) {
 		return "", fmt.Errorf("unknown log %q", kind)
 	}
 
-	info, err := os.Lstat(filepath.Join(m.cfg.NginxDir, user, domain+".conf"))
+	info, err := os.Lstat(filepath.Join(m.cfg.OpenrestyDir, user, domain+".conf"))
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
 		return "", fmt.Errorf("%w: %s", ErrNoWebsite, domain)
 	}

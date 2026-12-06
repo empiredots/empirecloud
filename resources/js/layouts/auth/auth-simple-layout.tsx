@@ -1,7 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Globe, Mail, Server, ShieldCheck } from 'lucide-react';
 import AppLogo, { AppLogoMark } from '@/components/app-logo';
-import { LanguageLinks } from '@/components/language-switcher';
 import { t, tk } from '@/lib/i18n';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
@@ -86,7 +85,6 @@ export default function AuthSimpleLayout({
                         </div>
                         {children}
                     </div>
-                    <LanguageLinks className="mt-6" />
                 </div>
             </main>
         </div>

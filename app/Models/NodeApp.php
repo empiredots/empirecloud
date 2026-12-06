@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * A Node.js application a domain runs instead of PHP: the agent runs the
  * account's own built app as a systemd service (as the account's user, in its
  * slice) from the domain's document root, listening on a per-account unix
- * socket, and Nginx reverse-proxies the domain to it. The account builds the
+ * socket, and OpenResty reverse-proxies the domain to it. The account builds the
  * app over SSH; the panel only runs the built output.
  *
  * The environment is stored encrypted (it holds the app's secrets) and sent to

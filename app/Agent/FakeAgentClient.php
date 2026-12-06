@@ -186,7 +186,7 @@ final class FakeAgentClient implements AgentClient
     private function serviceReport(): array
     {
         $services = [
-            ['nginx.service', 'Nginx', false, true],
+            ['openresty.service', 'OpenResty', false, true],
             ['apache2.service', 'Apache', true, true],
             ['php8.4-fpm.service', 'PHP-FPM (panel & phpMyAdmin)', false, true],
             ['mariadb.service', 'MariaDB', false, true],
@@ -397,7 +397,7 @@ final class FakeAgentClient implements AgentClient
             'uptime_seconds' => 1_036_800,
             'agent_version' => 'dev',
             'software' => [
-                ['name' => 'Nginx', 'version' => '1.24.0'],
+                ['name' => 'OpenResty', 'version' => '1.27.1.1'],
                 ['name' => 'Apache', 'version' => '2.4.58'],
                 ['name' => 'MariaDB', 'version' => '10.11.13'],
                 ['name' => 'Postfix', 'version' => '3.8.6'],

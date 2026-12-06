@@ -36,7 +36,7 @@ class ServiceManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/services/index')
                 ->where('error', null)
-                ->where('report.services.0.unit', 'nginx.service')
+                ->where('report.services.0.unit', 'openresty.service')
                 ->where('report.services.0.can_stop', false)
                 ->where('report.pools.total', 3)
                 ->where('report.events.0.outcome', 'restarted'));
@@ -76,11 +76,11 @@ class ServiceManagementTest extends TestCase
     {
         $this->mock(AgentClient::class, fn (MockInterface $mock) => $mock
             ->shouldReceive('call')->once()
-            ->andThrow(new AgentException('Nginx refuses its configuration: unknown directive', -32000, reason: 'config_invalid')));
+            ->andThrow(new AgentException('OpenResty refuses its configuration: unknown directive', -32000, reason: 'config_invalid')));
 
         $this->actingAs(User::factory()->admin()->create())
-            ->post(route('admin.services.act', ['unit' => 'nginx.service', 'action' => 'reload']))
-            ->assertSessionHasErrors(['service' => 'The configuration has an error, so nginx.service was left as it is: Nginx refuses its configuration: unknown directive']);
+            ->post(route('admin.services.act', ['unit' => 'openresty.service', 'action' => 'reload']))
+            ->assertSessionHasErrors(['service' => 'The configuration has an error, so openresty.service was left as it is: OpenResty refuses its configuration: unknown directive']);
 
         $this->assertDatabaseMissing(AuditLog::class, ['action' => 'service.reload']);
     }
@@ -91,7 +91,7 @@ class ServiceManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)
-            ->post('/admin/services/nginx.service/kill')
+            ->post('/admin/services/openresty.service/kill')
             ->assertNotFound();
 
         $this->actingAs($admin)

@@ -263,7 +263,7 @@ func installParams() map[string]any {
 	params["admin_user"] = "budiadmin"
 	params["admin_email"] = "budi@example.com"
 	params["admin_password"] = "Admin-Pass-1234"
-	params["locale"] = "id_ID"
+	params["locale"] = "en_US"
 	params["version"] = ""
 	params["db_name"] = "budi_wp1"
 	params["db_user"] = "budi_wp1"
@@ -329,7 +329,7 @@ func TestWordpressInstallGivesTheSiteItsAccount(t *testing.T) {
 		t.Fatalf("site = %+v, want %+v", sites.site, want)
 	}
 
-	if sites.install.DBName != "budi_wp1" || sites.install.AdminPassword != "Admin-Pass-1234" || sites.install.Locale != "id_ID" || sites.install.Title != "Toko Budi — Blog" {
+	if sites.install.DBName != "budi_wp1" || sites.install.AdminPassword != "Admin-Pass-1234" || sites.install.Locale != "en_US" || sites.install.Title != "Toko Budi — Blog" {
 		t.Fatalf("install options = %+v", sites.install)
 	}
 }

@@ -53,7 +53,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int|null $ipv4_address_id The IPv4 address of its own a hosting account's websites are served on; null is the server's.
  * @property int|null $ipv6_address_id The same for IPv6.
  * @property string|null $cron_email Where cron mails the output of the account's jobs; null mails nothing.
- * @property string|null $locale The language the account picked for the panel ("id", "en"); null follows the server's default.
+ * @property string|null $locale Reserved; the panel is English-only (null or "en").
  * @property Carbon|null $last_login_at
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes

@@ -103,6 +103,7 @@ class MailboxManagementTest extends TestCase
         $this->assertContains('empirehost._domainkey.example.com TXT v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtest', $records);
         $this->assertContains('_dmarc.example.com TXT v=DMARC1; p=none', $records);
         $this->assertContains('example.com MX mail.example.com', $records);
+        $this->assertContains('webmail.example.com A 203.0.113.10', $records);
         $this->assertTrue(Task::query()->where('action', 'dns.sync_zone')->exists());
 
         $this->actingAs($this->account)

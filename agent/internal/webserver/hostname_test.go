@@ -92,7 +92,7 @@ func TestIssueHostnameCertificateServesItToThePanelAndFTP(t *testing.T) {
 		t.Fatalf("FTP certificate mode: %v %v, want 0600", info, err)
 	}
 
-	env.assertCalls(certonlyCall(testHostname), "nginx -t", "systemctl reload nginx", "systemctl try-restart pure-ftpd-mysql.service")
+	env.assertCalls(certonlyCall(testHostname), "openresty -t", "systemctl reload openresty", "systemctl try-restart pure-ftpd-mysql.service")
 	env.assertNoTokens()
 
 	// Asked again while the certificate is valid, certbot keeps it
@@ -106,7 +106,7 @@ func TestIssueHostnameCertificateServesItToThePanelAndFTP(t *testing.T) {
 		t.Fatalf("second issue failed: %v", err)
 	}
 
-	env.assertCalls(certonlyCall(testHostname), "nginx -t", "systemctl reload nginx")
+	env.assertCalls(certonlyCall(testHostname), "openresty -t", "systemctl reload openresty")
 }
 
 func TestIssueHostnameCertificateLeavesAServerWithoutFTPAlone(t *testing.T) {
@@ -122,7 +122,7 @@ func TestIssueHostnameCertificateLeavesAServerWithoutFTPAlone(t *testing.T) {
 		t.Fatalf("issue failed: %v", err)
 	}
 
-	env.assertCalls(certonlyCall(testHostname), "nginx -t", "systemctl reload nginx")
+	env.assertCalls(certonlyCall(testHostname), "openresty -t", "systemctl reload openresty")
 	env.assertMissing(env.cfg.FTPCertificate)
 }
 

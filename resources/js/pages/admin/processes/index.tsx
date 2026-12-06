@@ -497,7 +497,7 @@ export default function Processes({ snapshot, signals }: Props) {
                             </div>
                             <p className="text-sm text-muted-foreground">
                                 {t(
-                                    'Stopping a server service (Nginx, MariaDB, PHP-FPM and others) cuts websites off until that service runs again.',
+                                    'Stopping a server service (OpenResty, MariaDB, PHP-FPM and others) cuts websites off until that service runs again.',
                                 )}
                             </p>
                             {error && (

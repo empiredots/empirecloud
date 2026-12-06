@@ -45,7 +45,7 @@ const eventLabels: Record<
     service_failed: {
         title: tk('Server service down'),
         description: tk(
-            'Nginx, MariaDB, email or another service stops, including when the watchdog manages to start it again.',
+            'OpenResty, MariaDB, email or another service stops, including when the watchdog manages to start it again.',
         ),
     },
     disk_full: {

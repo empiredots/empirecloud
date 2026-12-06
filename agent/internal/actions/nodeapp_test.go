@@ -148,7 +148,7 @@ func TestNodeAppRefusesARootOutsideTheWebsiteFolders(t *testing.T) {
 // The unit's suspended condition watches the file the web server writes when
 // the account is suspended, so both must agree on where it lives.
 func TestNodeAppsWatchTheWebServersSuspendedFile(t *testing.T) {
-	if got, want := nodeapp.DefaultConfig().NginxDir, webserver.DefaultConfig().NginxDir; got != want {
-		t.Fatalf("nodeapp NginxDir = %q, webserver NginxDir = %q", got, want)
+	if got, want := nodeapp.DefaultConfig().OpenrestyDir, webserver.DefaultConfig().OpenrestyDir; got != want {
+		t.Fatalf("nodeapp OpenrestyDir = %q, webserver OpenrestyDir = %q", got, want)
 	}
 }

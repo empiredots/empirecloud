@@ -60,10 +60,10 @@ server {
     error_log {{.LogDir}}/{{.Domain}}.error.log;
 
     server_tokens off;
-{{- if .CustomNginx}}
+{{- if .CustomOpenresty}}
 
     # The administrator's additions for every website.
-    include {{.CustomNginx}};
+    include {{.CustomOpenresty}};
 {{- end}}
 {{- end}}
 {{- /* What the domain answers with, the same over HTTP and HTTPS. */ -}}
@@ -84,7 +84,7 @@ server {
         return 301 $scheme://{{.ForwardTo}}$request_uri;
     }
 {{- end}}
-{{- /* A domain whose account runs a Node.js app: Nginx reverse-proxies every
+{{- /* A domain whose account runs a Node.js app: OpenResty reverse-proxies every
        request to that app on localhost instead of to Apache/PHP. */ -}}
 {{define "node"}}
 {{- template "suspended" .}}
@@ -110,7 +110,7 @@ server {
 {{- /* Exists only while the account is suspended (the glob makes a missing file fine). */ -}}
 {{define "suspended"}}
 
-    include {{.NginxAccountDir}}/suspended*.inc;
+    include {{.OpenrestyAccountDir}}/suspended*.inc;
 {{- end}}
 {{- /* Serving the website itself. */ -}}
 {{define "site"}}
@@ -144,10 +144,10 @@ server {
 {{- end}}
 {{- if .ErrorPages}}
 
-    # The website's own pages for the errors of Nginx itself; Apache shows
+    # The website's own pages for the errors of OpenResty itself; Apache shows
     # them for its own errors.
 {{- range .ErrorPages}}
-    error_page {{.NginxStatuses}} {{.URI}};
+    error_page {{.ErrorPageStatuses}} {{.URI}};
 {{- end}}
 
     # Only ever shown as an error page: nothing else in the folder, not
@@ -171,7 +171,7 @@ server {
 {{- end}}
 
     # Hidden files and folders are never served, whatever the website's
-    # .htaccess says (Nginx sends static files without asking Apache): an
+    # .htaccess says (OpenResty sends static files without asking Apache): an
     # app's .env with its passwords, a .git checkout, .htaccess and .user.ini,
     # Pure-FTPd's .ftpquota, a backup kept in a hidden folder. Only
     # /.well-known/ stays public, for app links, security.txt and the like.
@@ -221,11 +221,11 @@ server {
 {{.Indent}}        try_files $uri @apache;
 {{.Indent}}    }
 {{- end}}
-{{- /* Apache behind Nginx: over TLS for HTTPS requests (OverTLS), so Apache knows the visitor uses HTTPS. */ -}}
+{{- /* Apache behind OpenResty: over TLS for HTTPS requests (OverTLS), so Apache knows the visitor uses HTTPS. */ -}}
 {{define "proxy"}}
         proxy_pass {{.ProxyTo}};
         # Apache closes its idle connections when it reloads, which it does on
-        # every website change. A request Nginx sent on one just then never
+        # every website change. A request OpenResty sent on one just then never
         # reached Apache, so it goes again on a new connection, a POST too.
         # Nothing else is retried: there is only one Apache to try.
         proxy_next_upstream error non_idempotent;

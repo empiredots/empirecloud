@@ -119,7 +119,7 @@ func (m *Manager) IssueHostnameCertificate(ctx context.Context) (HostnameCertifi
 		return HostnameCertificate{}, err
 	}
 
-	if err := m.reloadNginx(ctx); err != nil {
+	if err := m.reloadOpenresty(ctx); err != nil {
 		return HostnameCertificate{}, err
 	}
 

@@ -248,10 +248,8 @@ class NotificationTest extends TestCase
         Queue::assertPushed(DeliverAlert::class, 3);
     }
 
-    public function test_each_recipient_gets_an_alert_in_its_own_language()
+    public function test_each_recipient_gets_an_alert_in_english()
     {
-        $this->account->forceFill(['locale' => 'id'])->save();
-        $this->admin->forceFill(['locale' => 'en'])->save();
         $accountChannel = NotificationChannel::factory()->for($this->account)->create(['events' => ['ssl_failed']]);
         $adminChannel = NotificationChannel::factory()->for($this->admin)->create(['events' => ['ssl_failed']]);
 
@@ -263,26 +261,25 @@ class NotificationTest extends TestCase
         );
 
         Queue::assertPushed(DeliverAlert::class, fn (DeliverAlert $job): bool => $job->channelId === $accountChannel->id
-            && $job->subject === 'Sertifikat untuk example.com gagal dibuat'
-            && $job->body === 'Tes notifikasi');
+            && $job->subject === 'No certificate for example.com'
+            && $job->body === 'Test alert');
         Queue::assertPushed(DeliverAlert::class, fn (DeliverAlert $job): bool => $job->channelId === $adminChannel->id
             && $job->subject === 'No certificate for example.com'
             && $job->body === 'Test alert');
         $this->assertSame('en', app()->getLocale());
     }
 
-    public function test_a_verification_code_is_in_the_language_of_the_channels_owner()
+    public function test_a_verification_code_is_in_english()
     {
         config(['mail.default' => 'array']);
-        $this->account->forceFill(['locale' => 'id'])->save();
         $channel = NotificationChannel::factory()->for($this->account)->unverified()->create(['target' => 'budi@example.com']);
 
         (new SendVerificationCode($channel->id, '482913'))->handle(app(TelegramBot::class));
 
         $sent = app('mailer')->getSymfonyTransport()->messages();
         $this->assertCount(1, $sent);
-        $this->assertSame('Verifikasi notifikasi EmpireHost kamu', $sent[0]->getOriginalMessage()->getSubject());
-        $this->assertStringContainsString('Kode verifikasi kamu adalah 482913.', $sent[0]->getOriginalMessage()->getTextBody());
+        $this->assertSame('Verify your EmpireHost alerts', $sent[0]->getOriginalMessage()->getSubject());
+        $this->assertStringContainsString('482913', $sent[0]->getOriginalMessage()->getTextBody());
     }
 
     public function test_alerts_are_sent_by_email_and_telegram_and_failures_are_kept()
@@ -353,7 +350,7 @@ class NotificationTest extends TestCase
     public function test_the_scheduled_check_alerts_about_services_the_disk_and_full_accounts()
     {
         NotificationChannel::factory()->for($this->admin)->create();
-        $events = [['time' => '2026-11-13T01:00:00Z', 'unit' => 'nginx.service', 'label' => 'Nginx', 'outcome' => 'restarted', 'message' => 'was not running; started again']];
+        $events = [['time' => '2026-11-13T01:00:00Z', 'unit' => 'openresty.service', 'label' => 'OpenResty', 'outcome' => 'restarted', 'message' => 'was not running; started again']];
         $disk = ['mount' => '/', 'total_gb' => 100, 'used_gb' => 50];
 
         $this->mock(AgentClient::class, function (MockInterface $mock) use (&$events, &$disk): void {

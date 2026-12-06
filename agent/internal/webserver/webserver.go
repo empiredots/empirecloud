@@ -1,4 +1,4 @@
-// Package webserver manages the websites of hosting accounts: an Nginx vhost
+// Package webserver manages the websites of hosting accounts: an OpenResty vhost
 // and an Apache vhost per domain, a PHP-FPM pool per account per PHP
 // version that runs as its own systemd service (empirehost-php<ver>@<user>), and
 // a Let's Encrypt certificate per domain (certificate.go).
@@ -29,14 +29,13 @@ import (
 
 // Programs used, by absolute path as installed on Ubuntu 24.04.
 const (
-	nginxProgram     = "/usr/sbin/nginx"
 	apachectlProgram = "/usr/sbin/apache2ctl"
 	systemctlProgram = "/usr/bin/systemctl"
 	certbotProgram   = "/usr/bin/certbot"
 )
 
 var (
-	// ErrConfigRejected means Nginx or Apache refused the new configuration.
+	// ErrConfigRejected means OpenResty or Apache refused the new configuration.
 	// The files were restored to what they were before and the services
 	// were not reloaded.
 	ErrConfigRejected = errors.New("the web server rejected the configuration")
@@ -51,10 +50,10 @@ var (
 // Config holds every location the Manager reads or writes and the
 // operations it needs from the system, so tests can run without root.
 type Config struct {
-	// NginxDir holds one directory per account with a vhost per domain,
-	// <NginxDir>/<user>/<domain>.conf, and suspended.inc while the account
+	// OpenrestyDir holds one directory per account with a vhost per domain,
+	// <OpenrestyDir>/<user>/<domain>.conf, and suspended.inc while the account
 	// is suspended.
-	NginxDir string
+	OpenrestyDir string
 	// ApacheDir holds <ApacheDir>/<user>/<domain>.conf.
 	ApacheDir string
 	// PoolDir holds the PHP-FPM pools, <PoolDir>/<version>/<user>.conf.
@@ -68,12 +67,12 @@ type Config struct {
 	LogDir string
 	// WordpressLoginLog is where every website also logs its sign-ins to
 	// WordPress (POST wp-login.php and xmlrpc.php), for fail2ban's
-	// wordpress-hard jail; nginx's $empirehost_wordpress_login (setup.sh's
+	// wordpress-hard jail; OpenResty's $empirehost_wordpress_login (setup.sh's
 	// conf.d/empirehost-sites.conf) picks them out. Empty logs nothing extra.
 	WordpressLoginLog string
 	// LogGroup is the group of LogDir; empty leaves the group as it is.
 	LogGroup string
-	// WebGroup is the group Nginx and Apache run as. The user files of
+	// WebGroup is the group OpenResty and Apache run as. The user files of
 	// protected directories are readable by root and this group only;
 	// empty leaves them in root's group.
 	WebGroup string
@@ -86,11 +85,11 @@ type Config struct {
 	PHPFPMDir string
 	// IPv6File has content when the server has IPv6 (/proc/net/if_inet6).
 	IPv6File string
-	// Backend is the address Apache listens on, behind Nginx.
+	// Backend is the address Apache listens on, behind OpenResty.
 	Backend string
 	// TLSBackend is the address Apache serves the websites' HTTPS requests
 	// on, over TLS, so Apache and every .htaccess see HTTPS as the visitor
-	// does. TLSUpstream is the Nginx upstream setup.sh defines for it, which
+	// does. TLSUpstream is the OpenResty upstream setup.sh defines for it, which
 	// keeps connections open instead of a TLS handshake per request.
 	TLSBackend  string
 	TLSUpstream string
@@ -107,7 +106,7 @@ type Config struct {
 	// named like any other file there.
 	CustomCertificateDir string
 	// PanelCertificateDir holds the certificate the panel, phpMyAdmin and
-	// Nginx's default server use: panel.crt and panel.key, links to the
+	// OpenResty's default server use: panel.crt and panel.key, links to the
 	// hostname's Let's Encrypt certificate, or a self-signed pair setup.sh
 	// made when Let's Encrypt failed.
 	PanelCertificateDir string
@@ -115,20 +114,20 @@ type Config struct {
 	// from; FTPUnit is its service, restarted when that file changes.
 	FTPCertificate string
 	FTPUnit        string
-	// SitesDir is Nginx's sites-enabled, which gets one site per reseller
+	// SitesDir is OpenResty's sites-enabled, which gets one site per reseller
 	// login domain, empirehost-login-<domain>.conf. PanelSnippet is the panel's
 	// own configuration those sites include, written by setup.sh.
 	SitesDir     string
 	PanelSnippet string
-	// The administrator's additions (internal/sysfiles): CustomNginx and
+	// The administrator's additions (internal/sysfiles): CustomOpenresty and
 	// CustomApache are globs every website's vhosts include (empty: none),
 	// CustomPHPDir holds <version>/*.ini the websites' PHP reads after the
 	// system's, and PoolTemplate the process manager settings of every
 	// website's pool (internal/fpmpool).
-	CustomNginx  string
-	CustomApache string
-	CustomPHPDir string
-	PoolTemplate string
+	CustomOpenresty string
+	CustomApache    string
+	CustomPHPDir    string
+	PoolTemplate    string
 	// CertificateRoots are the roots a custom certificate must chain up to
 	// to count as trusted; nil means the system's.
 	CertificateRoots *x509.CertPool
@@ -162,12 +161,12 @@ type Config struct {
 // DefaultConfig returns the locations and operations used on a server.
 func DefaultConfig() Config {
 	return Config{
-		NginxDir:  "/etc/nginx/empirehost",
-		ApacheDir: "/etc/apache2/empirehost",
-		PoolDir:   "/etc/empirehost/php-fpm",
-		GuardDir:  "/usr/local/empirehost/guard",
-		UnitDir:   "/etc/systemd/system",
-		LogDir:    "/var/log/empirehost/domains",
+		OpenrestyDir: "/etc/openresty/empirehost",
+		ApacheDir:    "/etc/apache2/empirehost",
+		PoolDir:      "/etc/empirehost/php-fpm",
+		GuardDir:     "/usr/local/empirehost/guard",
+		UnitDir:      "/etc/systemd/system",
+		LogDir:       "/var/log/empirehost/domains",
 		// Beside LogDir, so logrotate's /var/log/empirehost/*.log rotates it.
 		WordpressLoginLog: "/var/log/empirehost/wordpress-login.log",
 		LogGroup:          "adm",
@@ -187,9 +186,9 @@ func DefaultConfig() Config {
 		PanelCertificateDir:  "/etc/empirehost/ssl",
 		FTPCertificate:       "/etc/ssl/private/pure-ftpd.pem",
 		FTPUnit:              "pure-ftpd-mysql.service",
-		SitesDir:             "/etc/nginx/sites-enabled",
-		PanelSnippet:         "/etc/nginx/snippets/empirehost-panel.conf",
-		CustomNginx:          "/etc/nginx/empirehost-custom/website*.conf",
+		SitesDir:             "/etc/openresty/sites-enabled",
+		PanelSnippet:         "/etc/openresty/snippets/empirehost-panel.conf",
+		CustomOpenresty:      "/etc/openresty/empirehost-custom/website*.conf",
 		CustomApache:         "/etc/apache2/empirehost-custom/website*.conf",
 		CustomPHPDir:         "/etc/empirehost/php",
 		PoolTemplate:         "/etc/empirehost/php-fpm-pool.conf",
@@ -266,9 +265,9 @@ func normalizeHostname(name string) string {
 type Manager struct {
 	cfg Config
 
-	// mu is held for every change to server-wide state: the Nginx and
+	// mu is held for every change to server-wide state: the OpenResty and
 	// Apache configuration, from writing the files through testing to
-	// reloading (nginx -t and apache2ctl test the whole server, not one
+	// reloading (openresty -t and apache2ctl test the whole server, not one
 	// file), and the unit templates every account's pools share.
 	mu sync.Mutex
 }
@@ -278,8 +277,8 @@ func New(cfg Config) *Manager {
 	return &Manager{cfg: cfg}
 }
 
-// ConfigLock is the lock this manager holds while it tests and reloads Nginx
-// or Apache. The config-file editor shares it so editing a custom Nginx or
+// ConfigLock is the lock this manager holds while it tests and reloads OpenResty
+// or Apache. The config-file editor shares it so editing a custom OpenResty or
 // Apache file never tests or reloads the server at the same moment a website's
 // vhost is being applied.
 func (m *Manager) ConfigLock() *sync.Mutex {
@@ -535,13 +534,13 @@ func (m *Manager) UsedByOtherAccount(domain, user string) (bool, error) {
 		names = append(names, bare)
 	}
 
-	entries, err := os.ReadDir(m.cfg.NginxDir)
+	entries, err := os.ReadDir(m.cfg.OpenrestyDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
 
 	if err != nil {
-		return false, fmt.Errorf("list %s: %w", m.cfg.NginxDir, err)
+		return false, fmt.Errorf("list %s: %w", m.cfg.OpenrestyDir, err)
 	}
 
 	for _, entry := range entries {
@@ -550,7 +549,7 @@ func (m *Manager) UsedByOtherAccount(domain, user string) (bool, error) {
 		}
 
 		for _, name := range names {
-			_, err := os.Lstat(m.nginxVhost(entry.Name(), name))
+			_, err := os.Lstat(m.openrestyVhost(entry.Name(), name))
 			if err == nil {
 				return true, nil
 			}
@@ -569,10 +568,10 @@ func (m *Manager) DocumentRoot(user, domain string) string {
 	return m.home(user) + "/domains/" + domain + "/public_html"
 }
 
-// ApplyDomain creates the folders of site, its PHP-FPM pool and its Nginx
+// ApplyDomain creates the folders of site, its PHP-FPM pool and its OpenResty
 // and Apache vhosts, and returns its document root. An alias serves the
 // folder of its parent, which is created when missing; a forward only has
-// an Nginx vhost and no document root. Running it again renders the same
+// an OpenResty vhost and no document root. Running it again renders the same
 // configuration, so a failed call can be retried. HTTPS for a domain
 // without a certificate fails with ErrNoCertificate before anything
 // changes.
@@ -742,7 +741,7 @@ func (m *Manager) siteDocumentRoot(site Site) string {
 	}
 }
 
-// RemoveDomain removes the Nginx and Apache vhosts of domain, reloads both,
+// RemoveDomain removes the OpenResty and Apache vhosts of domain, reloads both,
 // then deletes the domain's logs and its certificate, so a later owner of
 // the same domain never inherits them and account.delete leaves nothing
 // behind. The domain's files in the home are kept. Removing a domain
@@ -775,7 +774,7 @@ func (m *Manager) RemoveDomain(ctx context.Context, user, domain string) error {
 }
 
 // removeDomainVhosts deletes the vhosts of domain and the user files of its
-// protected directories, then tests and reloads Nginx and Apache.
+// protected directories, then tests and reloads OpenResty and Apache.
 func (m *Manager) removeDomainVhosts(ctx context.Context, user, domain string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -791,7 +790,7 @@ func (m *Manager) removeDomainVhosts(ctx context.Context, user, domain string) e
 	}
 
 	changes := []fileChange{
-		{path: m.nginxVhost(user, domain)},
+		{path: m.openrestyVhost(user, domain)},
 		{path: m.apacheVhost(user, domain)},
 	}
 
@@ -799,7 +798,7 @@ func (m *Manager) removeDomainVhosts(ctx context.Context, user, domain string) e
 		changes = append(changes, fileChange{path: path, mode: 0o640, gid: gid})
 	}
 
-	return m.commit(ctx, changes, nginxService, apacheService)
+	return m.commit(ctx, changes, openrestyService, apacheService)
 }
 
 // RemovePool stops and disables the PHP-FPM pool of user for version and
@@ -890,7 +889,7 @@ func (m *Manager) UnsuspendAccount(ctx context.Context, user string) error {
 }
 
 // RemoveAccount removes everything web related of user: its PHP-FPM pools
-// (stopped and disabled first), the Nginx and Apache vhosts of all its
+// (stopped and disabled first), the OpenResty and Apache vhosts of all its
 // domains, and those domains' logs and certificates. It succeeds for an
 // account that has none of these, so it can be repeated; a repeat after a
 // failure also finds the domains whose vhosts the failed call removed.
@@ -934,7 +933,7 @@ func (m *Manager) RemoveAccount(ctx context.Context, user string) error {
 		return err
 	}
 
-	for _, dir := range []string{m.nginxAccountDir(user), m.apacheAccountDir(user)} {
+	for _, dir := range []string{m.openrestyAccountDir(user), m.apacheAccountDir(user)} {
 		if err := os.RemoveAll(dir); err != nil {
 			return fmt.Errorf("remove %s: %w", dir, err)
 		}
@@ -944,7 +943,7 @@ func (m *Manager) RemoveAccount(ctx context.Context, user string) error {
 }
 
 // removeVhosts deletes every file in the vhost directories of user, tests
-// and reloads Nginx and Apache, and returns the domains that had a vhost,
+// and reloads OpenResty and Apache, and returns the domains that had a vhost,
 // together with those an earlier, unfinished call removed. Until the
 // directories themselves are removed, they keep that list in
 // removedDomainsFile, so a retry can still delete the domains' certificates.
@@ -952,7 +951,7 @@ func (m *Manager) removeVhosts(ctx context.Context, user string) ([]string, erro
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	accountDirs := []string{m.nginxAccountDir(user), m.apacheAccountDir(user)}
+	accountDirs := []string{m.openrestyAccountDir(user), m.apacheAccountDir(user)}
 	listFile := m.removedDomainsFile(user)
 
 	domains, err := readDomainList(listFile)
@@ -988,7 +987,7 @@ func (m *Manager) removeVhosts(ctx context.Context, user string) ([]string, erro
 	}
 
 	if len(domains) > 0 {
-		if err := ensureDir(m.nginxAccountDir(user), 0o755); err != nil {
+		if err := ensureDir(m.openrestyAccountDir(user), 0o755); err != nil {
 			return nil, err
 		}
 
@@ -997,7 +996,7 @@ func (m *Manager) removeVhosts(ctx context.Context, user string) ([]string, erro
 		changes = append([]fileChange{{path: listFile, content: list}}, changes...)
 	}
 
-	if err := m.commit(ctx, changes, nginxService, apacheService); err != nil {
+	if err := m.commit(ctx, changes, openrestyService, apacheService); err != nil {
 		return nil, err
 	}
 
@@ -1029,28 +1028,28 @@ func readDomainList(path string) ([]string, error) {
 }
 
 // changeSuspension writes the suspended page of user, or removes it when
-// page is nil, then tests and reloads Nginx.
+// page is nil, then tests and reloads OpenResty.
 func (m *Manager) changeSuspension(ctx context.Context, user string, page []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if page != nil {
-		if err := ensureDir(m.nginxAccountDir(user), 0o755); err != nil {
+		if err := ensureDir(m.openrestyAccountDir(user), 0o755); err != nil {
 			return err
 		}
 	}
 
-	return m.commit(ctx, []fileChange{{path: m.suspendedFile(user), content: page}}, nginxService)
+	return m.commit(ctx, []fileChange{{path: m.suspendedFile(user), content: page}}, openrestyService)
 }
 
-// applyVhosts writes the Nginx and Apache vhosts of site, then tests and
-// reloads both servers. A forward is answered by Nginx alone, and a Node.js app
-// is reverse-proxied by Nginx straight to the app, so neither has an Apache
+// applyVhosts writes the OpenResty and Apache vhosts of site, then tests and
+// reloads both servers. A forward is answered by OpenResty alone, and a Node.js app
+// is reverse-proxied by OpenResty straight to the app, so neither has an Apache
 // vhost; one left from when the domain served PHP is deleted.
 func (m *Manager) applyVhosts(ctx context.Context, site Site) error {
 	data := m.siteData(site)
 
-	nginx, err := render("nginx-vhost.conf.tmpl", data)
+	vhost, err := render("openresty-vhost.conf.tmpl", data)
 	if err != nil {
 		return err
 	}
@@ -1067,7 +1066,7 @@ func (m *Manager) applyVhosts(ctx context.Context, site Site) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	for _, dir := range []string{m.cfg.NginxDir, m.nginxAccountDir(site.User), m.cfg.ApacheDir, m.apacheAccountDir(site.User)} {
+	for _, dir := range []string{m.cfg.OpenrestyDir, m.openrestyAccountDir(site.User), m.cfg.ApacheDir, m.apacheAccountDir(site.User)} {
 		if err := ensureDir(dir, 0o755); err != nil {
 			return err
 		}
@@ -1081,11 +1080,11 @@ func (m *Manager) applyVhosts(ctx context.Context, site Site) error {
 	}
 
 	changes = append(changes,
-		fileChange{path: m.nginxVhost(site.User, site.Domain), content: nginx},
+		fileChange{path: m.openrestyVhost(site.User, site.Domain), content: vhost},
 		fileChange{path: m.apacheVhost(site.User, site.Domain), content: apache},
 	)
 
-	return m.commit(ctx, changes, nginxService, apacheService)
+	return m.commit(ctx, changes, openrestyService, apacheService)
 }
 
 // ensureLogDir creates the per-domain log directory, root-owned with mode

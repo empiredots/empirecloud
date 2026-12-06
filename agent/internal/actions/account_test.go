@@ -376,7 +376,7 @@ func TestWebFailuresOfAccountMethodsAreReadable(t *testing.T) {
 		for failure, message := range failures {
 			system := newFakeSystem()
 			system.addAccount("budi", 1001)
-			system.webFailWith = fmt.Errorf("nginx -t: %w", failure)
+			system.webFailWith = fmt.Errorf("openresty -t: %w", failure)
 
 			_, err := callAccount(t, system, method, map[string]string{"username": "budi"})
 

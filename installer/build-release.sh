@@ -199,17 +199,17 @@ for arch in $ARCHES; do
     rm -f "$stage/panel/public/hot"
 
     cp -R "$PMA" "$stage/phpmyadmin"
-    # Nginx serves /webmail/ from webmail/, which is only Roundcube's
+    # OpenResty serves /webmail/ from webmail/, which is only Roundcube's
     # public_html (index.php and static.php).
     cp -R "$RC" "$stage/roundcube"
     ln -s roundcube/public_html "$stage/webmail"
     cp "$SRC/agent/bin/linux-$arch/empirehostd" "$SRC/agent/bin/linux-$arch/empirehost" "$stage/bin/"
     cp "$SRC/agent/packaging/empirehostd.service" "$stage/systemd/"
     cp "$SRC"/installer/files/*.service "$SRC"/installer/files/*.timer "$stage/systemd/"
-    cp "$SRC/installer/files/nginx-panel.conf" "$SRC/installer/files/nginx-panel-app.conf" "$SRC/installer/files/nginx-hostname.conf" \
-        "$SRC/installer/files/nginx-default.conf" "$SRC/installer/files/apache-empirehost.conf" \
+    cp "$SRC/installer/files/openresty-panel.conf" "$SRC/installer/files/openresty-panel-app.conf" "$SRC/installer/files/openresty-hostname.conf" \
+        "$SRC/installer/files/openresty-default.conf" "$SRC/installer/files/apache-empirehost.conf" \
         "$SRC/installer/files/php-fpm-panel.conf" "$SRC/installer/files/php-fpm-phpmyadmin.conf" \
-        "$SRC/installer/files/nginx-phpmyadmin.conf" "$SRC/installer/files/nginx-mail.conf" \
+        "$SRC/installer/files/openresty-phpmyadmin.conf" "$SRC/installer/files/openresty-mail.conf" \
         "$SRC/installer/files/phpmyadmin-config.inc.php" \
         "$SRC/installer/files/php-fpm-webmail.conf" "$SRC/installer/files/roundcube-config.inc.php" \
         "$SRC/installer/files/pure-ftpd-mysql.conf" "$SRC/installer/files/sshd-sftp.conf" \

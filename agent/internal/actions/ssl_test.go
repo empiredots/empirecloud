@@ -177,7 +177,7 @@ func TestCertificateLifecycle(t *testing.T) {
 		t.Fatalf("unexpected apply result %s", result)
 	}
 
-	vhost, err := os.ReadFile(env.cfg.NginxDir + "/budi/example.com.conf")
+	vhost, err := os.ReadFile(env.cfg.OpenrestyDir + "/budi/example.com.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,9 +379,9 @@ func TestInstallCertificateInstallsACustomCertificate(t *testing.T) {
 		t.Fatalf("apply with the custom certificate failed: %v", err)
 	}
 
-	nginx, err := os.ReadFile(env.cfg.NginxDir + "/budi/example.com.conf")
-	if err != nil || !strings.Contains(string(nginx), "ssl_certificate "+env.cfg.CustomCertificateDir+"/example.com/fullchain.pem;") {
-		t.Fatalf("the vhost does not use the custom certificate (%v):\n%s", err, nginx)
+	vhost, err := os.ReadFile(env.cfg.OpenrestyDir + "/budi/example.com.conf")
+	if err != nil || !strings.Contains(string(vhost), "ssl_certificate "+env.cfg.CustomCertificateDir+"/example.com/fullchain.pem;") {
+		t.Fatalf("the vhost does not use the custom certificate (%v):\n%s", err, vhost)
 	}
 }
 
@@ -511,7 +511,7 @@ func TestSubdomainsServeHTTPSWithTheirDomainsWildcard(t *testing.T) {
 	}
 	env.mustCall("web.apply_domain", blog)
 
-	vhost, err := os.ReadFile(filepath.Join(env.cfg.NginxDir, "budi", "blog.example.com.conf"))
+	vhost, err := os.ReadFile(filepath.Join(env.cfg.OpenrestyDir, "budi", "blog.example.com.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}

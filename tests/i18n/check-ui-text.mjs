@@ -5,12 +5,10 @@
 //    text, text attributes (title, placeholder, aria-label, ...), strings
 //    rendered as children, toast and confirm messages, and label-like
 //    properties of objects;
-//  - "indonesian": any string in the code that is written in Indonesian
-//    (the translations live in lang/id.json, never in the code);
+//  - "indonesian": any string in the code that is written in Indonesian;
 //  - "module_level": t() or tc() called outside a function, which would run
 //    before the translations are loaded (tk() marks such text instead);
-//  - "keys": every text given to t(), tc() and tk(), to check that
-//    lang/id.json translates it.
+//  - "keys": every text given to t(), tc() and tk() (for coverage counts).
 //
 // Usage: node tests/i18n/check-ui-text.mjs [folder] (from the project's
 // root); the folder defaults to resources/js, the tests pass a fixture.
@@ -149,7 +147,7 @@ const sameInEveryLanguage = new Set([
 
 /**
  * Words only Indonesian has, so a string with one of them is Indonesian
- * text written in the code instead of in lang/id.json.
+ * text that must not appear in the codebase (panel is English-only).
  */
 const indonesianWords = new RegExp(
     `(^|[^\\p{L}])(${[

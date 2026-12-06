@@ -55,7 +55,7 @@ class WordpressManagementTest extends TestCase
             'admin_user' => 'budiadmin',
             'admin_email' => 'budi@example.com',
             'password' => 'Admin-Pass-1234',
-            'language' => 'id',
+            'language' => 'en',
             ...$overrides,
         ];
     }
@@ -130,7 +130,7 @@ class WordpressManagementTest extends TestCase
         $this->assertSame('blog', $install->payload['path']);
         $this->assertSame('8.3', $install->payload['php_version']);
         $this->assertSame('http://example.com/blog', $install->payload['url']);
-        $this->assertSame('id_ID', $install->payload['locale']);
+        $this->assertSame('en_US', $install->payload['locale']);
         $this->assertSame('Admin-Pass-1234', $install->payload['admin_password']);
         $this->assertSame('budi_wp1', $install->payload['db_name']);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $install->payload['db_password']);
@@ -257,7 +257,7 @@ class WordpressManagementTest extends TestCase
                 'admin_user' => 'budiadmin',
                 'admin_email' => 'budi@example.com',
                 'admin_password' => 'Admin-Pass-1234',
-                'language' => 'id',
+                'language' => 'en',
             ], User::factory()->admin()->create());
             $this->fail('A suspended account got a WordPress install.');
         } catch (ValidationException $exception) {

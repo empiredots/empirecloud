@@ -20,7 +20,7 @@ class SystemFileTest extends TestCase
     use RefreshDatabase;
 
     private const FILES = ['files' => [
-        ['id' => 'nginx-http', 'path' => '/etc/nginx/conf.d/empirehost-custom.conf'],
+        ['id' => 'openresty-http', 'path' => '/etc/openresty/conf.d/empirehost-custom.conf'],
         ['id' => 'php-8.4', 'path' => '/etc/empirehost/php/8.4/99-custom.ini'],
         ['id' => 'php-fpm-pool', 'path' => '/etc/empirehost/php-fpm-pool.conf'],
     ]];
@@ -75,15 +75,15 @@ class SystemFileTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $this->mock(AgentClient::class, fn (MockInterface $mock) => $mock
-            ->shouldReceive('call')->once()->with('system.file_write', ['file' => 'nginx-http', 'content' => 'gzip on;', 'hash' => 'abc'], 120)->andReturn(['hash' => 'def']));
+            ->shouldReceive('call')->once()->with('system.file_write', ['file' => 'openresty-http', 'content' => 'gzip on;', 'hash' => 'abc'], 120)->andReturn(['hash' => 'def']));
 
         $this->actingAs($admin)
-            ->put(route('admin.system-files.update'), ['file' => 'nginx-http', 'content' => "gzip on;\n", 'hash' => 'abc'])
+            ->put(route('admin.system-files.update'), ['file' => 'openresty-http', 'content' => "gzip on;\n", 'hash' => 'abc'])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('admin.system-files.index', ['file' => 'nginx-http']));
+            ->assertRedirect(route('admin.system-files.index', ['file' => 'openresty-http']));
 
         $log = AuditLog::query()->where('action', 'system.file_changed')->sole();
-        $this->assertSame(['file' => 'nginx-http', 'hash' => 'def'], $log->changes);
+        $this->assertSame(['file' => 'openresty-http', 'hash' => 'def'], $log->changes);
         $this->assertSame($admin->id, $log->actor_id);
         $this->assertDatabaseCount('tasks', 0);
     }
@@ -105,7 +105,7 @@ class SystemFileTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $cases = [
-            ['invalid', 'nginx rejected the change: unknown directive "gzpi"', 'The change was not saved: nginx rejected the change: unknown directive "gzpi"'],
+            ['invalid', 'openresty rejected the change: unknown directive "gzpi"', 'The change was not saved: openresty rejected the change: unknown directive "gzpi"'],
             ['changed', 'the file changed since it was opened; open it again', 'The file changed since you opened it. Open it again to see the change.'],
             [null, 'socket closed', 'The file could not be saved. Try again in a moment.'],
         ];
@@ -118,7 +118,7 @@ class SystemFileTest extends TestCase
 
         foreach ($cases as [, , $shown]) {
             $this->actingAs($admin)
-                ->put(route('admin.system-files.update'), ['file' => 'nginx-http', 'content' => "gzpi on;\n", 'hash' => 'abc'])
+                ->put(route('admin.system-files.update'), ['file' => 'openresty-http', 'content' => "gzpi on;\n", 'hash' => 'abc'])
                 ->assertSessionHasErrors(['content' => $shown]);
         }
 
@@ -147,7 +147,7 @@ class SystemFileTest extends TestCase
 
         foreach ([User::factory()->create(), User::factory()->reseller()->create()] as $user) {
             $this->actingAs($user)->get(route('admin.system-files.index'))->assertForbidden();
-            $this->actingAs($user)->put(route('admin.system-files.update'), ['file' => 'nginx-http', 'content' => 'x', 'hash' => 'abc'])->assertForbidden();
+            $this->actingAs($user)->put(route('admin.system-files.update'), ['file' => 'openresty-http', 'content' => 'x', 'hash' => 'abc'])->assertForbidden();
         }
     }
 }

@@ -50,7 +50,7 @@ class ApplyDomainTaskResultTest extends TestCase
         $account = User::factory()->create();
         $domain = $this->app->make(DomainService::class)->create($account, 'example.com', $account);
 
-        $this->runTask($this->soleTask('web.apply_domain'), new AgentException('nginx -t failed'));
+        $this->runTask($this->soleTask('web.apply_domain'), new AgentException('openresty -t failed'));
 
         $this->assertSame(DomainStatus::Failed, $domain->fresh()->status);
     }
@@ -123,7 +123,7 @@ class ApplyDomainTaskResultTest extends TestCase
         $domain = Domain::factory()->for($account, 'account')->create();
 
         $this->app->make(DomainService::class)->delete($domain, $account);
-        $this->runTask($this->soleTask('web.remove_domain'), new AgentException('nginx reload failed'));
+        $this->runTask($this->soleTask('web.remove_domain'), new AgentException('openresty reload failed'));
 
         $this->assertSame(DomainStatus::Failed, $domain->fresh()->status);
         $this->assertFalse(Task::query()->where('action', 'php.remove_pool')->exists());

@@ -15,12 +15,12 @@ import (
 	"sync"
 	"time"
 
+	"empirehost/agent/internal/edge"
 	"empirehost/agent/internal/runner"
 )
 
 const (
 	systemctlProgram = "/usr/bin/systemctl"
-	nginxProgram     = "/usr/sbin/nginx"
 	apachectlProgram = "/usr/sbin/apache2ctl"
 
 	// PanelPHPVersion is the PHP version the panel itself runs on
@@ -65,7 +65,7 @@ type Service struct {
 // Catalog is every service the panel shows, in order.
 func Catalog() []Service {
 	return []Service{
-		{Unit: "nginx.service", Label: "Nginx", CanControl: true, Panel: true, Test: []string{nginxProgram, "-t"}},
+		{Unit: "openresty.service", Label: "OpenResty", CanControl: true, Panel: true, Test: edge.TestCommand()},
 		{Unit: "apache2.service", Label: "Apache", CanControl: true, CanStop: true, Test: []string{apachectlProgram, "configtest"}},
 		{Unit: "php" + PanelPHPVersion + "-fpm.service", Label: "PHP-FPM (panel & phpMyAdmin)", CanControl: true, Panel: true},
 		{Unit: "mariadb.service", Label: "MariaDB", CanControl: true, Panel: true},

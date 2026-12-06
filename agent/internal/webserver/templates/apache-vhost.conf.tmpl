@@ -4,7 +4,7 @@
 </VirtualHost>
 {{- if .SSL}}
 
-# The same website for the requests that came over HTTPS. Nginx sends them
+# The same website for the requests that came over HTTPS. OpenResty sends them
 # here over TLS, so Apache, PHP and the website's .htaccess see HTTPS as the
 # visitor does: %{HTTPS} is on and the port 443, so a force-HTTPS rule does
 # not redirect forever, and Apache's own redirects stay on https://.
@@ -19,7 +19,7 @@
     ServerAlias www.{{.Domain}}
     DocumentRoot {{.DocumentRoot}}
 
-    # No access log: Nginx in front already logs every request.
+    # No access log: OpenResty in front already logs every request.
     ErrorLog {{.LogDir}}/{{.Domain}}.apache-error.log
 {{- if .CustomApache}}
 
@@ -79,7 +79,7 @@
 {{- range .Protected}}
 
     # {{.Path}} asks for a username and password here too, so a request
-    # that reaches Apache without passing Nginx still needs one.
+    # that reaches Apache without passing OpenResty still needs one.
     <Directory "{{.Directory}}">
         AuthType Basic
         AuthName "{{.Realm}}"

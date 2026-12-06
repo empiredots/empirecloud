@@ -12,7 +12,7 @@ import (
 func DefaultConfig() Config {
 	return Config{
 		LogDir:   "/var/log/empirehost/domains",
-		NginxDir: "/etc/nginx/empirehost",
+		OpenrestyDir: "/etc/openresty/empirehost",
 		GoAccess: func(context.Context, io.Reader, string, io.Writer) error { return errors.ErrUnsupported },
 	}
 }

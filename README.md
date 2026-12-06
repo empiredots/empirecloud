@@ -79,7 +79,7 @@ A new password is shown once; existing sessions for that user are revoked.
 
 ## Features (overview)
 
-- **Web:** domains, subdomains, aliases, pointers, redirects; Nginx → Apache → per-account PHP-FPM with PHP **8.3–8.5** per domain and optional ionCube; per-site settings, logs, GoAccess stats. **Node.js** apps (Node 22) run as account-scoped services with Nginx proxying.
+- **Web:** domains, subdomains, aliases, pointers, redirects; OpenResty → Apache → per-account PHP-FPM with PHP **8.3–8.5** per domain and optional ionCube; per-site settings, logs, GoAccess stats. **Node.js** apps (Node 22) run as account-scoped services with OpenResty proxying.
 - **SSL:** Let's Encrypt (including wildcard and `mail.<domain>`), custom certs, CSR, self-signed.
 - **Databases:** MariaDB with one-click phpMyAdmin, import/export, remote access by IP. **PostgreSQL** per account. Optional per-account **Redis** over a private Unix socket.
 - **WordPress:** one-click install, updates, staging, scheduled updates, WP-CLI as the account user.
@@ -90,7 +90,7 @@ A new password is shown once; existing sessions for that user are revoked.
 - **Backups & migration:** account and server backups, remote copies (SFTP, FTP, S3), account transfer, cPanel/DirectAdmin import helpers.
 - **WHMCS:** server module in `whmcs/` (provision, suspend, SSO, usage sync).
 - **Operations:** API with login keys, notifications, tickets, service monitor, process monitor, config editor, audit log, in-panel updates, config drift detection.
-- **Locales:** Indonesian and English UI per user.
+- **Locales:** English UI.
 - **Security:** 2FA/passkeys, fail2ban integration, optional nftables firewall, optional ClamAV and ModSecurity (OWASP CRS).
 
 <details>
@@ -111,7 +111,7 @@ A new password is shown once; existing sessions for that user are revoked.
 flowchart LR
     browser["Browser"] -- "HTTPS :2222" --> panel["Web panel<br/>Laravel + React<br/>non-root user"]
     panel -- "Unix socket<br/>allowlisted actions" --> agent["empirehostd<br/>Go, root"]
-    agent --> web["Nginx · Apache · PHP-FPM"]
+    agent --> web["OpenResty · Apache · PHP-FPM"]
     agent --> db["MariaDB"]
     agent --> mail["Postfix · Dovecot · Rspamd"]
     agent --> dns["PowerDNS"]
@@ -126,7 +126,7 @@ Servers install **pre-built release packages** (panel, agent, phpMyAdmin, Roundc
 | Panel      | Laravel, Inertia, React, TypeScript, Tailwind               |
 | Auth       | Laravel Fortify (2FA, passkeys; public signup disabled)     |
 | Agent      | Go single binary as root                                    |
-| Web        | Nginx → Apache → PHP-FPM per user                           |
+| Web        | OpenResty → Apache → PHP-FPM per user                           |
 | DNS        | PowerDNS                                                    |
 | Mail       | Postfix, Dovecot, Rspamd, Roundcube                         |
 | FTP        | Pure-FTPd (MySQL auth)                                      |

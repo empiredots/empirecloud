@@ -21,7 +21,7 @@ EnvironmentFile={{.EnvFile}}
 # The app listens on a unix socket, not a TCP port, so no other tenant can
 # reach it on shared loopback. As root (+), make the shared root traversable
 # and the per-account directory 0710 {{.User}}:{{.Group}} with the setgid bit,
-# so the socket the app creates there inherits group {{.Group}} and Nginx can
+# so the socket the app creates there inherits group {{.Group}} and OpenResty can
 # connect while no other account can even traverse the directory. UMask=0007
 # makes that socket group-writable (0770), which a connect() needs. A stale
 # socket from an unclean stop is removed so bind() does not fail.

@@ -20,7 +20,7 @@ return new class extends Migration
             // The app's own environment variables, encrypted at rest (cast in
             // the model), sent to the agent to write as the app's EnvironmentFile.
             $table->text('env')->nullable();
-            // The localhost port Nginx reverse-proxies the domain to; one per
+            // The localhost port OpenResty reverse-proxies the domain to; one per
             // app (see NodeApp::PORT_MIN / PORT_MAX).
             $table->unsignedInteger('port')->unique();
             $table->boolean('enabled')->default(true);

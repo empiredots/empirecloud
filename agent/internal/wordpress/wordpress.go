@@ -120,8 +120,7 @@ type InstallOptions struct {
 	AdminUser     string
 	AdminEmail    string
 	AdminPassword string
-	// Locale is the language WordPress is downloaded and set up in, such as
-	// id_ID.
+	// Locale is the language WordPress is downloaded and set up in, such as en_US.
 	Locale string
 	// Version is the WordPress version to download; empty for the latest.
 	Version     string

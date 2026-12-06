@@ -37,7 +37,7 @@ $config['smtp_conn_options'] = [
 $config['plugins'] = ['empirehost_sso', 'archive', 'zipdownload'];
 $config['product_name'] = 'Webmail';
 $config['support_url'] = '';
-$config['language'] = 'id_ID';
+$config['language'] = 'en_US';
 $config['skin'] = 'elastic';
 
 // Postfix only sends as the address that signed in, so identities may

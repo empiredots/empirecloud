@@ -51,7 +51,7 @@ func loginMethods(domains loginDomains) map[string]rpc.Method {
 }
 
 // check implements panel.check_login_domain: report whether the login site's
-// Nginx vhost drifted, without writing.
+// OpenResty vhost drifted, without writing.
 func (l loginActions) check(_ context.Context, raw json.RawMessage) (any, error) {
 	params, err := decodeLoginDomainParams(raw)
 	if err != nil {

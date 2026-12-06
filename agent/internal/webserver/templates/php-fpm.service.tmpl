@@ -5,7 +5,7 @@ Description=PHP {{.PHPVersion}} FastCGI pool of %i (empirehost)
 After=network.target
 ConditionPathExists={{.PoolDir}}/%i.conf
 # The PHP of a suspended account stays stopped, also after a reboot.
-ConditionPathExists=!{{.NginxDir}}/%i/suspended.inc
+ConditionPathExists=!{{.OpenrestyDir}}/%i/suspended.inc
 
 [Service]
 Type=notify

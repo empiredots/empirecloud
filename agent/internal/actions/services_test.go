@@ -17,7 +17,7 @@ type fakeServiceManager struct {
 }
 
 func (f *fakeServiceManager) Status(context.Context) (services.Report, error) {
-	return services.Report{Services: []services.Status{{Service: services.Service{Unit: "nginx.service", Label: "Nginx"}, Active: "active"}}}, nil
+	return services.Report{Services: []services.Status{{Service: services.Service{Unit: "openresty.service", Label: "OpenResty"}, Active: "active"}}}, nil
 }
 
 func (f *fakeServiceManager) Act(_ context.Context, unit, action string) error {
@@ -64,7 +64,7 @@ func TestServiceActionChecksTheUnitAndPassesRefusalsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, unit := range []string{"../../etc/passwd", "nginx", "Nginx.service", "a b.service"} {
+	for _, unit := range []string{"../../etc/passwd", "openresty", "OpenResty.service", "a b.service"} {
 		_, err := callService(t, manager, "service.action", map[string]string{"unit": unit, "action": "restart"})
 		assertCode(t, err, rpc.CodeInvalidParams)
 	}
@@ -73,17 +73,17 @@ func TestServiceActionChecksTheUnitAndPassesRefusalsOn(t *testing.T) {
 		t.Fatalf("acted = %v", manager.acted)
 	}
 
-	manager.refuse = &services.Error{Reason: "not_allowed", Message: "Nginx is needed by the panel itself and cannot be stopped"}
+	manager.refuse = &services.Error{Reason: "not_allowed", Message: "OpenResty is needed by the panel itself and cannot be stopped"}
 
-	_, err := callService(t, manager, "service.action", map[string]string{"unit": "nginx.service", "action": "stop"})
+	_, err := callService(t, manager, "service.action", map[string]string{"unit": "openresty.service", "action": "stop"})
 
 	agentErr := assertCode(t, err, rpc.CodeActionFailed)
 	if data, _ := json.Marshal(agentErr.Data); string(data) != `{"reason":"not_allowed"}` {
 		t.Fatalf("data = %s", data)
 	}
 
-	key, err := serviceMethods(manager)["service.action"].LockKey(json.RawMessage(`{"unit":"nginx.service","action":"reload"}`))
-	if err != nil || key != "service:nginx.service" {
+	key, err := serviceMethods(manager)["service.action"].LockKey(json.RawMessage(`{"unit":"openresty.service","action":"reload"}`))
+	if err != nil || key != "service:openresty.service" {
 		t.Fatalf("lock key = %q, %v", key, err)
 	}
 

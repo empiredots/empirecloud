@@ -18,7 +18,7 @@ const dpkgQueryProgram = "/usr/bin/dpkg-query"
 // softwarePackages are the Debian packages of the programs EmpireHost runs, in the
 // order they are shown, with their names. PHP versions follow them.
 var softwarePackages = []struct{ pkg, name string }{
-	{"nginx", "Nginx"},
+	{"openresty", "OpenResty"},
 	{"apache2", "Apache"},
 	{"mariadb-server", "MariaDB"},
 	{"postfix", "Postfix"},

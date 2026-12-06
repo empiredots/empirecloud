@@ -22,15 +22,15 @@ type fixture struct {
 func newFixture(t *testing.T) (*fixture, *Manager) {
 	t.Helper()
 
-	nginxDir, logDir := t.TempDir(), t.TempDir()
-	must(t, os.MkdirAll(filepath.Join(nginxDir, "budi"), 0o755))
-	must(t, os.WriteFile(filepath.Join(nginxDir, "budi", "example.com.conf"), []byte("server {}"), 0o644))
+	openrestyDir, logDir := t.TempDir(), t.TempDir()
+	must(t, os.MkdirAll(filepath.Join(openrestyDir, "budi"), 0o755))
+	must(t, os.WriteFile(filepath.Join(openrestyDir, "budi", "example.com.conf"), []byte("server {}"), 0o644))
 
 	f := &fixture{logDir: logDir}
 
 	return f, New(Config{
 		LogDir:   logDir,
-		NginxDir: nginxDir,
+		OpenrestyDir: openrestyDir,
 		GoAccess: func(_ context.Context, input io.Reader, title string, report io.Writer) error {
 			read, err := io.ReadAll(input)
 			f.input = string(read)

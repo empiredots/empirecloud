@@ -35,7 +35,7 @@ type webEnv struct {
 	mu       sync.Mutex
 	programs []string
 	sites    []sysuser.Site
-	// failing lists program names (e.g. "nginx") that exit with code 1.
+	// failing lists program names (e.g. "openresty") that exit with code 1.
 	failing []string
 	// certbot runs instead of every certbot call.
 	certbot func(args []string) ([]byte, error)
@@ -57,7 +57,7 @@ func newWebEnv(t *testing.T) *webEnv {
 	env.system.addAccount("sari", 1002)
 
 	env.cfg = webserver.Config{
-		NginxDir:             filepath.Join(base, "nginx"),
+		OpenrestyDir:             filepath.Join(base, "openresty"),
 		ApacheDir:            filepath.Join(base, "apache2"),
 		PoolDir:              filepath.Join(base, "php-fpm"),
 		GuardDir:             filepath.Join(base, "guard"),
@@ -179,8 +179,8 @@ func (e *webEnv) assertUntouched(lookups ...string) {
 		e.t.Fatalf("the system was changed: programs %v, sites %v", e.programs, e.sites)
 	}
 
-	if _, err := os.Stat(e.cfg.NginxDir + "/budi"); !errors.Is(err, os.ErrNotExist) {
-		e.t.Fatalf("an Nginx config directory was created (%v)", err)
+	if _, err := os.Stat(e.cfg.OpenrestyDir + "/budi"); !errors.Is(err, os.ErrNotExist) {
+		e.t.Fatalf("an OpenResty config directory was created (%v)", err)
 	}
 }
 
@@ -337,7 +337,7 @@ func TestApplyDomainSetsUpTheWebsite(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		env.cfg.NginxDir + "/budi/example.com.conf",
+		env.cfg.OpenrestyDir + "/budi/example.com.conf",
 		env.cfg.ApacheDir + "/budi/example.com.conf",
 		env.cfg.PoolDir + "/8.4/budi.conf",
 		env.cfg.UnitDir + "/empirehost-php84@.service",
@@ -383,7 +383,7 @@ func TestApplyDomainServesTheWebsiteOnTheAccountsAddresses(t *testing.T) {
 		t.Fatalf("apply failed: %v", err)
 	}
 
-	vhost, err := os.ReadFile(env.cfg.NginxDir + "/budi/example.com.conf")
+	vhost, err := os.ReadFile(env.cfg.OpenrestyDir + "/budi/example.com.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,9 +418,9 @@ func TestApplyDomainSetsUpPointersAndRedirects(t *testing.T) {
 		t.Fatalf("unexpected result %s", result)
 	}
 
-	nginx, err := os.ReadFile(env.cfg.NginxDir + "/budi/example.net.conf")
-	if err != nil || !strings.Contains(string(nginx), `return 302 "https://example.com/sale/$empirehost_rest$is_args$args";`) {
-		t.Fatalf("the redirect is missing from the vhost (%v):\n%s", err, nginx)
+	vhost, err := os.ReadFile(env.cfg.OpenrestyDir + "/budi/example.net.conf")
+	if err != nil || !strings.Contains(string(vhost), `return 302 "https://example.com/sale/$empirehost_rest$is_args$args";`) {
+		t.Fatalf("the redirect is missing from the vhost (%v):\n%s", err, vhost)
 	}
 
 	params["kind"] = "forward"
@@ -458,7 +458,7 @@ func TestApplyDomainSetsUpTheWebSettings(t *testing.T) {
 		t.Fatalf("apply failed: %v", err)
 	}
 
-	nginx, err := os.ReadFile(env.cfg.NginxDir + "/budi/example.com.conf")
+	vhost, err := os.ReadFile(env.cfg.OpenrestyDir + "/budi/example.com.conf")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,8 +469,8 @@ func TestApplyDomainSetsUpTheWebSettings(t *testing.T) {
 		"valid_referers none blocked server_names *.example.com example.org *.example.org;",
 		`return 302 "https://example.net/no.png";`,
 	} {
-		if !strings.Contains(string(nginx), want) {
-			t.Errorf("the nginx vhost lacks %q:\n%s", want, nginx)
+		if !strings.Contains(string(vhost), want) {
+			t.Errorf("the openresty vhost lacks %q:\n%s", want, vhost)
 		}
 	}
 
@@ -485,7 +485,7 @@ func TestApplyDomainSetsUpTheWebSettings(t *testing.T) {
 		}
 	}
 
-	files, err := filepath.Glob(env.cfg.NginxDir + "/budi/example.com@*.htpasswd")
+	files, err := filepath.Glob(env.cfg.OpenrestyDir + "/budi/example.com@*.htpasswd")
 	if err != nil || len(files) != 1 {
 		t.Fatalf("user files %v (%v)", files, err)
 	}
@@ -555,7 +555,7 @@ func TestWebMethodsRefuseADomainOfAnotherAccount(t *testing.T) {
 	for _, method := range []string{"web.apply_domain", "web.remove_domain"} {
 		for _, domain := range []string{"example.com", "www.example.com"} {
 			env := newWebEnv(t)
-			env.write(env.cfg.NginxDir + "/sari/example.com.conf")
+			env.write(env.cfg.OpenrestyDir + "/sari/example.com.conf")
 
 			params := map[string]string{"username": "budi", "domain": domain}
 			if method == "web.apply_domain" {
@@ -625,7 +625,7 @@ func TestApplyDomainReportsARejectedConfiguration(t *testing.T) {
 		t.Fatalf("unexpected message %q", agentErr.Message)
 	}
 
-	if _, err := os.Stat(env.cfg.NginxDir + "/budi/example.com.conf"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(env.cfg.OpenrestyDir + "/budi/example.com.conf"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the rejected vhost was kept (%v)", err)
 	}
 }
@@ -669,7 +669,7 @@ func TestRemoveDomainRemovesTheVhosts(t *testing.T) {
 		t.Fatalf("remove: %s, %v", result, err)
 	}
 
-	for _, path := range []string{env.cfg.NginxDir + "/budi/example.com.conf", env.cfg.ApacheDir + "/budi/example.com.conf"} {
+	for _, path := range []string{env.cfg.OpenrestyDir + "/budi/example.com.conf", env.cfg.ApacheDir + "/budi/example.com.conf"} {
 		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("%s still exists (%v)", path, err)
 		}

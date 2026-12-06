@@ -41,10 +41,10 @@ const (
 	instancePrefix = "empirehost-redis@"
 	// defaultMaxMemoryMB caps an account's cache when the panel sets no size.
 	defaultMaxMemoryMB = 256
-	// nginxDir holds one directory per account; the web server writes
-	// <nginxDir>/<user>/suspended.inc while the account is suspended
-	// (webserver.Config.NginxDir).
-	nginxDir = "/etc/nginx/empirehost"
+	// openrestyDir holds one directory per account; the web server writes
+	// <openrestyDir>/<user>/suspended.inc while the account is suspended
+	// (webserver.Config.OpenrestyDir).
+	openrestyDir = "/etc/openresty/empirehost"
 )
 
 // Config sets where the manager writes files and how it runs programs.
@@ -53,9 +53,9 @@ type Config struct {
 	ConfDir string
 	// UnitDir holds the systemd template unit.
 	UnitDir string
-	// NginxDir is the web server's directory of account directories; an
-	// instance does not start while <NginxDir>/<user>/suspended.inc exists.
-	NginxDir string
+	// OpenrestyDir is the web server's directory of account directories; an
+	// instance does not start while <OpenrestyDir>/<user>/suspended.inc exists.
+	OpenrestyDir string
 	// Run runs a program; nil uses the real runner. Tests inject a fake.
 	Run func(ctx context.Context, program string, args ...string) ([]byte, error)
 }
@@ -67,7 +67,7 @@ func DefaultConfig() Config {
 		// the account's own user and must be able to read its own conf here.
 		ConfDir:  "/etc/empirehost-redis",
 		UnitDir:  "/etc/systemd/system",
-		NginxDir: nginxDir,
+		OpenrestyDir: openrestyDir,
 		Run:      runner.Run,
 	}
 }
@@ -81,8 +81,8 @@ func New(cfg Config) *Manager {
 		cfg.Run = runner.Run
 	}
 
-	if cfg.NginxDir == "" {
-		cfg.NginxDir = nginxDir
+	if cfg.OpenrestyDir == "" {
+		cfg.OpenrestyDir = openrestyDir
 	}
 
 	return &Manager{cfg: cfg}
@@ -275,7 +275,7 @@ func (m *Manager) confPath(user string) string {
 
 // suspendedPath is the file the web server writes while user is suspended.
 func (m *Manager) suspendedPath(user string) string {
-	return filepath.Join(m.cfg.NginxDir, user, "suspended.inc")
+	return filepath.Join(m.cfg.OpenrestyDir, user, "suspended.inc")
 }
 
 // exists reports whether path exists.
@@ -326,7 +326,7 @@ func (m *Manager) renderUnit() ([]byte, error) {
 	}
 
 	var buf bytes.Buffer
-	data := struct{ ConfDir, NginxDir string }{ConfDir: m.cfg.ConfDir, NginxDir: m.cfg.NginxDir}
+	data := struct{ ConfDir, OpenrestyDir string }{ConfDir: m.cfg.ConfDir, OpenrestyDir: m.cfg.OpenrestyDir}
 
 	if err := tmpl.Execute(&buf, data); err != nil {
 		return nil, fmt.Errorf("render redis.service: %w", err)

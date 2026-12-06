@@ -19,7 +19,7 @@ const (
 
 // Target is one config file (or other config target) checked for drift.
 type Target struct {
-	// Kind groups targets (e.g. "nginx-vhost", "php-pool", "dns-zone").
+	// Kind groups targets (e.g. "openresty-vhost", "php-pool", "dns-zone").
 	Kind string `json:"kind"`
 	// Path identifies the target: a file path, or a logical name for
 	// non-file targets like a DNS zone.

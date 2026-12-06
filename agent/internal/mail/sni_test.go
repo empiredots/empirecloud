@@ -100,7 +100,7 @@ func TestApplySNIServesCopiesOfTheCertificates(t *testing.T) {
 	}
 
 	want := []string{"doveconf -n", "postmap -F hash:" + e.cfg.PostfixSNIMap, "doveadm reload"}
-	// Nginx mail vhosts are optional (NginxMailDir empty in this env).
+	// OpenResty mail vhosts are optional (OpenrestyMailDir empty in this env).
 	if !slices.Equal(e.calls, want) {
 		t.Fatalf("calls = %q", e.calls)
 	}

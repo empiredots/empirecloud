@@ -10,19 +10,19 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+
+	"empirehost/agent/internal/edge"
+	"empirehost/agent/internal/validate"
 )
 
-//go:embed templates/nginx-mail-webmail.conf.tmpl
-var nginxMailTemplateFile embed.FS
+//go:embed templates/openresty-mail-webmail.conf.tmpl
+var openrestyMailTemplateFile embed.FS
 
-var nginxMailTemplate = template.Must(template.ParseFS(nginxMailTemplateFile, "templates/nginx-mail-webmail.conf.tmpl"))
+var openrestyMailTemplate = template.Must(template.ParseFS(openrestyMailTemplateFile, "templates/openresty-mail-webmail.conf.tmpl"))
 
-const (
-	nginxProgram     = "/usr/sbin/nginx"
-	systemctlProgram = "/usr/bin/systemctl"
-)
+const systemctlProgram = "/usr/bin/systemctl"
 
-type nginxMailData struct {
+type openrestyMailData struct {
 	ServerName string
 	CertFile   string
 	KeyFile    string
@@ -32,16 +32,16 @@ type nginxMailData struct {
 	IPv6       bool
 }
 
-func (m *Manager) applyMailWebmailNginx(ctx context.Context, certificates []SNICertificate) error {
-	if m.cfg.NginxMailDir == "" {
+func (m *Manager) applyMailWebmailOpenresty(ctx context.Context, certificates []SNICertificate) error {
+	if m.cfg.OpenrestyMailDir == "" {
 		return nil
 	}
 
-	if err := os.MkdirAll(m.cfg.NginxMailDir, 0o755); err != nil {
+	if err := os.MkdirAll(m.cfg.OpenrestyMailDir, 0o755); err != nil {
 		return err
 	}
 
-	backups, err := m.backupNginxMailConfigs()
+	backups, err := m.backupOpenrestyMailConfigs()
 	if err != nil {
 		return err
 	}
@@ -54,12 +54,18 @@ func (m *Manager) applyMailWebmailNginx(ctx context.Context, certificates []SNIC
 			continue
 		}
 
-		filename := name + ".conf"
-		path := filepath.Join(m.cfg.NginxMailDir, filename)
+		domain := strings.TrimPrefix(name, "mail.")
+		serverName := "webmail." + domain
+		if err := validate.Domain(serverName); err != nil {
+			return fmt.Errorf("webmail host for %s: %w", name, err)
+		}
+
+		filename := serverName + ".conf"
+		path := filepath.Join(m.cfg.OpenrestyMailDir, filename)
 		keep[filename] = true
 
-		content, err := renderNginxMail(nginxMailData{
-			ServerName: name,
+		content, err := renderOpenrestyMail(openrestyMailData{
+			ServerName: serverName,
 			CertFile:   certificate.CertificateFile,
 			KeyFile:    certificate.KeyFile,
 			InstallDir: m.cfg.InstallDir,
@@ -68,21 +74,21 @@ func (m *Manager) applyMailWebmailNginx(ctx context.Context, certificates []SNIC
 			IPv6:       m.ipv6Enabled(),
 		})
 		if err != nil {
-			_ = m.restoreNginxMailConfigs(backups)
+			_ = m.restoreOpenrestyMailConfigs(backups)
 
 			return err
 		}
 
 		if err := m.writeFile(path, content, 0o644, -1); err != nil {
-			_ = m.restoreNginxMailConfigs(backups)
+			_ = m.restoreOpenrestyMailConfigs(backups)
 
 			return err
 		}
 	}
 
-	entries, err := os.ReadDir(m.cfg.NginxMailDir)
+	entries, err := os.ReadDir(m.cfg.OpenrestyMailDir)
 	if err != nil {
-		_ = m.restoreNginxMailConfigs(backups)
+		_ = m.restoreOpenrestyMailConfigs(backups)
 
 		return err
 	}
@@ -92,30 +98,32 @@ func (m *Manager) applyMailWebmailNginx(ctx context.Context, certificates []SNIC
 			continue
 		}
 
-		if err := os.Remove(filepath.Join(m.cfg.NginxMailDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
-			_ = m.restoreNginxMailConfigs(backups)
+		if err := os.Remove(filepath.Join(m.cfg.OpenrestyMailDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			_ = m.restoreOpenrestyMailConfigs(backups)
 
 			return err
 		}
 	}
 
-	if _, err := m.cfg.Run(ctx, nginxProgram, "-t"); err != nil {
-		_ = m.restoreNginxMailConfigs(backups)
+	test := edge.TestCommand()
+	if _, err := m.cfg.Run(ctx, test[0], test[1:]...); err != nil {
+		_ = m.restoreOpenrestyMailConfigs(backups)
 
-		return fmt.Errorf("Nginx refused the mail webmail configuration: %w", err)
+		return fmt.Errorf("OpenResty refused the mail webmail configuration: %w", err)
 	}
 
-	if _, err := m.cfg.Run(ctx, systemctlProgram, "reload", "nginx"); err != nil {
-		return fmt.Errorf("reload Nginx: %w", err)
+	reload := edge.ReloadCommand()
+	if _, err := m.cfg.Run(ctx, reload[0], reload[1:]...); err != nil {
+		return fmt.Errorf("reload OpenResty: %w", err)
 	}
 
 	return nil
 }
 
-func renderNginxMail(data nginxMailData) ([]byte, error) {
+func renderOpenrestyMail(data openrestyMailData) ([]byte, error) {
 	var buffer bytes.Buffer
 
-	if err := nginxMailTemplate.Execute(&buffer, data); err != nil {
+	if err := openrestyMailTemplate.Execute(&buffer, data); err != nil {
 		return nil, err
 	}
 
@@ -135,10 +143,10 @@ func (m *Manager) ipv6Enabled() bool {
 	return info.Size() > 0
 }
 
-func (m *Manager) backupNginxMailConfigs() (map[string][]byte, error) {
+func (m *Manager) backupOpenrestyMailConfigs() (map[string][]byte, error) {
 	backups := map[string][]byte{}
 
-	entries, err := os.ReadDir(m.cfg.NginxMailDir)
+	entries, err := os.ReadDir(m.cfg.OpenrestyMailDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return backups, nil
 	}
@@ -152,7 +160,7 @@ func (m *Manager) backupNginxMailConfigs() (map[string][]byte, error) {
 			continue
 		}
 
-		path := filepath.Join(m.cfg.NginxMailDir, entry.Name())
+		path := filepath.Join(m.cfg.OpenrestyMailDir, entry.Name())
 		content, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -164,8 +172,8 @@ func (m *Manager) backupNginxMailConfigs() (map[string][]byte, error) {
 	return backups, nil
 }
 
-func (m *Manager) restoreNginxMailConfigs(backups map[string][]byte) error {
-	entries, err := os.ReadDir(m.cfg.NginxMailDir)
+func (m *Manager) restoreOpenrestyMailConfigs(backups map[string][]byte) error {
+	entries, err := os.ReadDir(m.cfg.OpenrestyMailDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -189,7 +197,7 @@ func (m *Manager) restoreNginxMailConfigs(backups map[string][]byte) error {
 			continue
 		}
 
-		path := filepath.Join(m.cfg.NginxMailDir, entry.Name())
+		path := filepath.Join(m.cfg.OpenrestyMailDir, entry.Name())
 		if present[path] {
 			continue
 		}

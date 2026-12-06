@@ -21,7 +21,7 @@ import (
 // webroot every port 80 vhost serves (Config.AcmeDir). Each certificate is
 // named after its domain (--cert-name) and covers the domain and, when it
 // reaches this server too, www.<domain>. certbot.timer renews them through
-// the same webroot; the deploy hook setup.sh installs reloads Nginx.
+// the same webroot; the deploy hook setup.sh installs reloads OpenResty.
 
 var (
 	// ErrDomainNotSetUp means the account has no vhost for the domain.
@@ -189,9 +189,9 @@ func (m *Manager) IssueCertificate(ctx context.Context, user, domain string) (Ce
 	}
 
 	// A vhost already serving HTTPS only picks a new certificate up when
-	// Nginx reloads.
+	// OpenResty reloads.
 	if m.usesCertificate(vhost, domain) {
-		if err := m.reloadNginx(ctx); err != nil {
+		if err := m.reloadOpenresty(ctx); err != nil {
 			return Certificate{}, err
 		}
 	}
@@ -252,7 +252,7 @@ func (m *Manager) IssueWildcardCertificate(ctx context.Context, user, domain str
 	}
 
 	if uses {
-		if err := m.reloadNginx(ctx); err != nil {
+		if err := m.reloadOpenresty(ctx); err != nil {
 			return Certificate{}, err
 		}
 	}
@@ -473,10 +473,10 @@ func certificateExpiry(path string) (time.Time, error) {
 	return certificate.NotAfter.UTC(), nil
 }
 
-// accountVhost returns the Nginx vhost of domain of user, or
+// accountVhost returns the OpenResty vhost of domain of user, or
 // ErrDomainNotSetUp when there is none.
 func (m *Manager) accountVhost(user, domain string) ([]byte, error) {
-	path := m.nginxVhost(user, domain)
+	path := m.openrestyVhost(user, domain)
 
 	content, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -507,7 +507,7 @@ func (m *Manager) usesCertificate(vhost []byte, domain string) bool {
 // the Let's Encrypt certificate of domain: the domain's own, or that of a
 // subdomain using its wildcard.
 func (m *Manager) accountUsesCertificate(user, domain string) (bool, error) {
-	dir := m.nginxAccountDir(user)
+	dir := m.openrestyAccountDir(user)
 
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -544,15 +544,15 @@ func (m *Manager) certificateCovers(domain, name string) bool {
 	return err == nil && slices.Contains(certificate.DNSNames, name)
 }
 
-// hasVhost reports whether any account has an Nginx vhost for domain.
+// hasVhost reports whether any account has an OpenResty vhost for domain.
 func (m *Manager) hasVhost(domain string) (bool, error) {
-	entries, err := os.ReadDir(m.cfg.NginxDir)
+	entries, err := os.ReadDir(m.cfg.OpenrestyDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
 
 	if err != nil {
-		return false, fmt.Errorf("list %s: %w", m.cfg.NginxDir, err)
+		return false, fmt.Errorf("list %s: %w", m.cfg.OpenrestyDir, err)
 	}
 
 	for _, entry := range entries {
@@ -560,7 +560,7 @@ func (m *Manager) hasVhost(domain string) (bool, error) {
 			continue
 		}
 
-		_, err := os.Lstat(m.nginxVhost(entry.Name(), domain))
+		_, err := os.Lstat(m.openrestyVhost(entry.Name(), domain))
 		if err == nil {
 			return true, nil
 		}
@@ -573,10 +573,10 @@ func (m *Manager) hasVhost(domain string) (bool, error) {
 	return false, nil
 }
 
-// reloadNginx tests the configuration and reloads Nginx.
-func (m *Manager) reloadNginx(ctx context.Context) error {
+// reloadOpenResty tests the configuration and reloads OpenResty.
+func (m *Manager) reloadOpenresty(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	return m.commit(ctx, nil, nginxService)
+	return m.commit(ctx, nil, openrestyService)
 }

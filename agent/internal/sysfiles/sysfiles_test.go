@@ -43,8 +43,8 @@ func newManager(t *testing.T) (*Manager, *fakeRun, Config) {
 	clock := time.Date(2026, 11, 13, 8, 0, 0, 0, time.UTC)
 
 	cfg := Config{
-		NginxHTTP:     filepath.Join(base, "nginx/conf.d/empirehost-custom.conf"),
-		NginxWebsite:  filepath.Join(base, "nginx/empirehost-custom/website.conf"),
+		OpenrestyHTTP:    filepath.Join(base, "openresty/conf.d/empirehost-custom.conf"),
+		OpenrestyWebsite: filepath.Join(base, "openresty/empirehost-custom/website.conf"),
 		ApacheWebsite: filepath.Join(base, "apache2/empirehost-custom/website.conf"),
 		PHPDir:        filepath.Join(base, "empirehost/php"),
 		MariaDB:       filepath.Join(base, "mysql/90-empirehost-custom.cnf"),
@@ -86,7 +86,7 @@ func TestFilesAreTheFixedListWithAPHPFilePerVersion(t *testing.T) {
 		ids = append(ids, file.ID)
 	}
 
-	if strings.Join(ids, " ") != "nginx-http nginx-website apache-website php-8.3 php-8.4 mariadb php-fpm-pool" {
+	if strings.Join(ids, " ") != "openresty-http openresty-website apache-website php-8.3 php-8.4 mariadb php-fpm-pool" {
 		t.Errorf("ids = %v", ids)
 	}
 
@@ -98,29 +98,29 @@ func TestFilesAreTheFixedListWithAPHPFilePerVersion(t *testing.T) {
 func TestWriteTestsAppliesAndBacksUp(t *testing.T) {
 	manager, run, cfg := newManager(t)
 
-	content, err := manager.Read("nginx-http")
+	content, err := manager.Read("openresty-http")
 	if err != nil || content.Content != "" || len(content.Backups) != 0 {
 		t.Fatalf("Read = %+v, %v", content, err)
 	}
 
-	first, err := manager.Write(context.Background(), "nginx-http", "gzip on;", content.Hash)
+	first, err := manager.Write(context.Background(), "openresty-http", "gzip on;", content.Hash)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if read(t, cfg.NginxHTTP) != "gzip on;\n" {
-		t.Errorf("file = %q", read(t, cfg.NginxHTTP))
+	if read(t, cfg.OpenrestyHTTP) != "gzip on;\n" {
+		t.Errorf("file = %q", read(t, cfg.OpenrestyHTTP))
 	}
 
-	if strings.Join(run.calls, ",") != "nginx -t,systemctl reload nginx" {
+	if strings.Join(run.calls, ",") != "openresty -t,systemctl reload openresty" {
 		t.Errorf("calls = %q", run.calls)
 	}
 
-	if _, err := manager.Write(context.Background(), "nginx-http", "gzip off;\n", first); err != nil {
+	if _, err := manager.Write(context.Background(), "openresty-http", "gzip off;\n", first); err != nil {
 		t.Fatal(err)
 	}
 
-	after, _ := manager.Read("nginx-http")
+	after, _ := manager.Read("openresty-http")
 	if after.Content != "gzip off;\n" || len(after.Backups) != 1 || after.Backups[0].Size != int64(len("gzip on;\n")) {
 		t.Errorf("after = %+v", after)
 	}
@@ -128,15 +128,15 @@ func TestWriteTestsAppliesAndBacksUp(t *testing.T) {
 
 func TestAChangeMadeSinceReadingIsRefused(t *testing.T) {
 	manager, run, _ := newManager(t)
-	content, _ := manager.Read("nginx-http")
+	content, _ := manager.Read("openresty-http")
 
-	if _, err := manager.Write(context.Background(), "nginx-http", "gzip on;\n", content.Hash); err != nil {
+	if _, err := manager.Write(context.Background(), "openresty-http", "gzip on;\n", content.Hash); err != nil {
 		t.Fatal(err)
 	}
 
 	run.calls = nil
 
-	if _, err := manager.Write(context.Background(), "nginx-http", "gzip off;\n", content.Hash); !errors.Is(err, ErrChanged) {
+	if _, err := manager.Write(context.Background(), "openresty-http", "gzip off;\n", content.Hash); !errors.Is(err, ErrChanged) {
 		t.Fatalf("err = %v, want ErrChanged", err)
 	}
 
@@ -147,24 +147,24 @@ func TestAChangeMadeSinceReadingIsRefused(t *testing.T) {
 
 func TestARejectedChangeIsRolledBack(t *testing.T) {
 	manager, run, cfg := newManager(t)
-	content, _ := manager.Read("nginx-website")
-	hash, _ := manager.Write(context.Background(), "nginx-website", "add_header X-Test 1;\n", content.Hash)
+	content, _ := manager.Read("openresty-website")
+	hash, _ := manager.Write(context.Background(), "openresty-website", "add_header X-Test 1;\n", content.Hash)
 
-	run.fail["nginx -t"] = "nginx: [emerg] unknown directive \"gzpi\" in website.conf:1"
+	run.fail["openresty -t"] = "openresty: [emerg] unknown directive \"gzpi\" in website.conf:1"
 	run.calls = nil
 
-	_, err := manager.Write(context.Background(), "nginx-website", "gzpi on;\n", hash)
+	_, err := manager.Write(context.Background(), "openresty-website", "gzpi on;\n", hash)
 
 	var invalid *InvalidError
-	if !errors.As(err, &invalid) || !strings.Contains(invalid.Reason, `nginx rejected the change: nginx: [emerg] unknown directive "gzpi"`) {
+	if !errors.As(err, &invalid) || !strings.Contains(invalid.Reason, `openresty rejected the change: openresty: [emerg] unknown directive "gzpi"`) {
 		t.Fatalf("err = %v", err)
 	}
 
-	if read(t, cfg.NginxWebsite) != "add_header X-Test 1;\n" {
-		t.Errorf("file = %q", read(t, cfg.NginxWebsite))
+	if read(t, cfg.OpenrestyWebsite) != "add_header X-Test 1;\n" {
+		t.Errorf("file = %q", read(t, cfg.OpenrestyWebsite))
 	}
 
-	if strings.Join(run.calls, ",") != "nginx -t" {
+	if strings.Join(run.calls, ",") != "openresty -t" {
 		t.Errorf("calls = %q", run.calls)
 	}
 }
@@ -303,7 +303,7 @@ func TestContentIsCheckedBeforeItIsWritten(t *testing.T) {
 func TestOnlyTheListedFilesExist(t *testing.T) {
 	manager, _, _ := newManager(t)
 
-	for _, id := range []string{"", "../etc/passwd", "/etc/shadow", "php-7.4", "nginx"} {
+	for _, id := range []string{"", "../etc/passwd", "/etc/shadow", "php-7.4", "openresty"} {
 		if _, err := manager.Read(id); !errors.Is(err, ErrUnknownFile) {
 			t.Errorf("Read(%q) = %v", id, err)
 		}
@@ -312,32 +312,32 @@ func TestOnlyTheListedFilesExist(t *testing.T) {
 
 func TestABackupCanBeRestoredAndOnlyTenAreKept(t *testing.T) {
 	manager, _, cfg := newManager(t)
-	content, _ := manager.Read("nginx-http")
+	content, _ := manager.Read("openresty-http")
 	hash := content.Hash
 
 	for i := range 13 {
 		var err error
-		if hash, err = manager.Write(context.Background(), "nginx-http", "# version "+string(rune('a'+i))+"\n", hash); err != nil {
+		if hash, err = manager.Write(context.Background(), "openresty-http", "# version "+string(rune('a'+i))+"\n", hash); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	current, _ := manager.Read("nginx-http")
+	current, _ := manager.Read("openresty-http")
 	if len(current.Backups) != 10 {
 		t.Fatalf("backups = %d", len(current.Backups))
 	}
 
 	newest := current.Backups[0]
-	if _, err := manager.Restore(context.Background(), "nginx-http", newest.ID, current.Hash); err != nil {
+	if _, err := manager.Restore(context.Background(), "openresty-http", newest.ID, current.Hash); err != nil {
 		t.Fatal(err)
 	}
 
-	if read(t, cfg.NginxHTTP) != "# version l\n" {
-		t.Errorf("file = %q", read(t, cfg.NginxHTTP))
+	if read(t, cfg.OpenrestyHTTP) != "# version l\n" {
+		t.Errorf("file = %q", read(t, cfg.OpenrestyHTTP))
 	}
 
 	for _, backup := range []string{"../../etc/passwd", "123", ""} {
-		if _, err := manager.Restore(context.Background(), "nginx-http", backup, hash); !errors.Is(err, ErrNoBackup) {
+		if _, err := manager.Restore(context.Background(), "openresty-http", backup, hash); !errors.Is(err, ErrNoBackup) {
 			t.Errorf("Restore(%q) = %v", backup, err)
 		}
 	}

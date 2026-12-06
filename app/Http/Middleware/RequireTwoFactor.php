@@ -50,7 +50,6 @@ class RequireTwoFactor
 
         return $name === 'security.edit'
             || $name === 'logout'
-            || $name === 'locale.update'
             || str_starts_with($name, 'two-factor.')
             || str_starts_with($name, 'password.confirm');
     }

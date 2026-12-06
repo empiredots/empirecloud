@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  * away and the work on the server is queued for the agent: nodeapp.provision /
  * nodeapp.deprovision run the account's built app as a systemd service from
  * the domain's document root, listening on a per-account unix socket, and the
- * domain's website is re-applied so Nginx proxies the domain to that app (or
+ * domain's website is re-applied so OpenResty proxies the domain to that app (or
  * back to Apache/PHP when the app is turned off).
  *
  * The account builds its own app over SSH; the panel only runs the built
@@ -36,7 +36,7 @@ class NodeAppService
 
     /**
      * Turn on, or update, the domain's Node.js app and have the agent run it.
-     * The app starts first, then the domain is re-applied so Nginx proxies to
+     * The app starts first, then the domain is re-applied so OpenResty proxies to
      * it. Calling it again updates the entry and environment.
      *
      * @param  array<string, string>  $env
@@ -328,7 +328,7 @@ class NodeAppService
     /**
      * Re-provision every enabled Node.js app, so a full rebuild (e.g. after an
      * upgrade) re-renders each app's systemd unit and recreates its socket. The
-     * website rebuild re-points Nginx at the socket, so without this the socket
+     * website rebuild re-points OpenResty at the socket, so without this the socket
      * would be missing after an upgrade that changed how apps are served.
      */
     public function reapplyAll(?User $actor = null): int

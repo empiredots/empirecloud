@@ -75,7 +75,7 @@ func TestAnAccountCannotReadAnotherAccountsFiles(t *testing.T) {
 
 	t.Run("as the Linux user (SFTP, cron, file manager)", s.asLinuxUser)
 	t.Run("from the website's PHP", s.fromWebsitePHP)
-	t.Run("through symlinks served by Nginx and Apache", s.throughSymlinks)
+	t.Run("through symlinks served by OpenResty and Apache", s.throughSymlinks)
 	t.Run("through .htaccess", s.throughHtaccess)
 	t.Run("through the other account's PHP-FPM socket", s.throughPHPSocket)
 	t.Run("through the panel's PHP-FPM pool", s.throughPanelPool)
@@ -186,7 +186,7 @@ echo 'symlink: ', @file_get_contents($link) ?: 'refused', "\n";
 
 // throughSymlinks covers the web server, which may enter every home: a
 // link the attacker made to the victim's file or folder must not be served,
-// by Nginx (static files) or by Apache (everything else).
+// by OpenResty (static files) or by Apache (everything else).
 func (s *server) throughSymlinks(t *testing.T) {
 	symlinkAs(t, s.a, filepath.Join(s.b.docroot(), "secret.txt"), filepath.Join(s.a.docroot(), "link.txt"))
 	symlinkAs(t, s.a, filepath.Join(s.b.docroot(), "secret.html"), filepath.Join(s.a.docroot(), "link.html"))
@@ -285,7 +285,7 @@ func (s *server) throughPHPSocket(t *testing.T) {
 // throughPanelPool tries to get the attacker's .htaccess to run code in the
 // panel's own PHP-FPM pool (user empirehost), which could read every tenant's data
 // and the panel's secrets. It must not: the override list forbids SetHandler,
-// and the panel pool's open_basedir (and, once Nginx has its own user, the
+// and the panel pool's open_basedir (and, once OpenResty has its own user, the
 // socket's owner) keep a routed request from running there. The probe prints
 // its open_basedir, which would name a panel path only if it ran in that pool.
 func (s *server) throughPanelPool(t *testing.T) {
@@ -471,7 +471,7 @@ func (s *server) migratedHtaccess(t *testing.T) {
 // forceHTTPS checks a website's own force-HTTPS rule, about the most common
 // .htaccess there is, and in most sites moved from DirectAdmin or cPanel.
 // Over HTTPS it must serve the page, not redirect to itself forever; over
-// HTTP it must still redirect. Nginx sends HTTPS requests to Apache over
+// HTTP it must still redirect. OpenResty sends HTTPS requests to Apache over
 // TLS, so Apache sees HTTPS, the port and the scheme as the visitor does.
 func (s *server) forceHTTPS(t *testing.T) {
 	s.serveHTTPS(t, s.a)
@@ -537,7 +537,7 @@ func (s *server) serveHTTPS(t *testing.T, owner account) {
 	website := map[string]any{"username": owner.Username, "domain": owner.domain, "php_version": s.phpVersion}
 
 	t.Cleanup(func() {
-		// Plain HTTP first, so Nginx never refers to a missing certificate.
+		// Plain HTTP first, so OpenResty never refers to a missing certificate.
 		if _, err := callAgent("web.apply_domain", website); err != nil {
 			t.Errorf("turn HTTPS off for %s: %v", owner.domain, err)
 		}
@@ -621,7 +621,7 @@ func (s *server) guardOwnerCannotBeForged(t *testing.T) {
 // hiddenFiles checks that a website never serves a hidden file or folder,
 // whatever its .htaccess says: an app's .env with its database password, a
 // .git checkout, a dump or archive kept in a hidden folder (archives are
-// static files Nginx would otherwise send straight from disk). /.well-known/
+// static files OpenResty would otherwise send straight from disk). /.well-known/
 // stays public, for app links, security.txt and the like.
 func (s *server) hiddenFiles(t *testing.T) {
 	docroot := s.a.docroot()
@@ -766,9 +766,9 @@ func waitForWebsite(t *testing.T, domain string) {
 	waitFor(t, "http://"+domain+"/")
 }
 
-// waitFor waits until the web servers answer url with 200. Until Nginx has
+// waitFor waits until the web servers answer url with 200. Until OpenResty has
 // reloaded, a new HTTPS website may not even complete the TLS handshake.
-// After the first 200 it waits a little longer: Nginx's master gives its new
+// After the first 200 it waits a little longer: OpenResty's master gives its new
 // workers 100 ms to start before it stops the old ones, which meanwhile still
 // take connections with the old configuration, without the website.
 func waitFor(t *testing.T, url string) {

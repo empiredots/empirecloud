@@ -31,7 +31,7 @@ class RebuildWebCommand extends Command
         $phpVersions->forget();
 
         // Re-provision Node.js apps first, so each app's unit is re-rendered and
-        // its socket recreated before the website rebuild re-points Nginx at that
+        // its socket recreated before the website rebuild re-points OpenResty at that
         // socket. An upgrade that changed how apps are served (e.g. a TCP port to
         // a unix socket) would otherwise leave the socket missing.
         $nodeApps = $nodeApps->reapplyAll();

@@ -67,7 +67,7 @@ class RebuildCommandTest extends TestCase
 
     public function test_it_reprovisions_enabled_node_apps_so_their_sockets_are_recreated()
     {
-        // On an upgrade the website rebuild re-points Nginx at each Node app's
+        // On an upgrade the website rebuild re-points OpenResty at each Node app's
         // socket, so the rebuild must re-provision the apps or the socket would
         // be missing.
         Queue::fake();

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const dpkgOutput = "ii \tnginx\t1.24.0-2ubuntu7.5\n" +
+const dpkgOutput = "ii \topenresty\t1.27.1.1-1~noble1\n" +
 	"ii \tapache2\t2.4.58-1ubuntu8.8\n" +
 	"ii \tmariadb-server\t1:10.11.13-0ubuntu0.24.04.1\n" +
 	"ii \tpostfix\t3.8.6-1build2\n" +
@@ -23,7 +23,7 @@ const dpkgOutput = "ii \tnginx\t1.24.0-2ubuntu7.5\n" +
 
 func TestParseSoftwareListsInstalledProgramsInOrder(t *testing.T) {
 	want := []Software{
-		{Name: "Nginx", Version: "1.24.0"},
+		{Name: "OpenResty", Version: "1.27.1.1"},
 		{Name: "Apache", Version: "2.4.58"},
 		{Name: "MariaDB", Version: "10.11.13"},
 		{Name: "Postfix", Version: "3.8.6"},

@@ -3,7 +3,6 @@ import {
     ArrowUpCircle,
     CheckCircle2,
     Clock,
-    Languages,
     Mail,
     MailCheck,
     Network,
@@ -46,7 +45,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { useLanguage } from '@/hooks/use-language';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { t, tk } from '@/lib/i18n';
 import {
@@ -56,7 +54,6 @@ import {
     hostname as updateHostname,
     hostnameCertificate,
     ioncube as updateIonCube,
-    locale as updateLocale,
     mailLimits as updateMailLimits,
     nameservers as updateNameservers,
     phpUploads,
@@ -158,7 +155,6 @@ type Props = {
     update: UpdateInfo;
     telegram_bot: string | null;
     security_policy: SecurityPolicy;
-    default_locale: string;
 };
 
 type Waf = { mode: 'off' | 'detection' | 'on' };
@@ -211,7 +207,6 @@ export default function ServerSettings({
     update,
     telegram_bot,
     security_policy,
-    default_locale,
 }: Props) {
     const { start, stop } = usePoll(
         5_000,
@@ -290,8 +285,6 @@ export default function ServerSettings({
                 )}
                 <UploadPanel uploads={php_uploads} />
             </div>
-
-            <LanguagePanel current={default_locale} />
 
             <MailLimitPanel limits={mail_limits} />
 
@@ -920,71 +913,6 @@ function TimezonePanel({
                                 {t('Save timezone')}
                             </Button>
                         </div>
-                    </>
-                )}
-            </Form>
-        </Panel>
-    );
-}
-
-/**
- * The panel's default language: the sign-in pages, email, the API and
- * every account that has not picked a language use it. Saving reloads the
- * page, which may now be in the new language too.
- */
-function LanguagePanel({ current }: { current: string }) {
-    const { locales } = useLanguage();
-    const [value, setValue] = useState(current);
-
-    return (
-        <Panel
-            title={t('Default language')}
-            description={t(
-                'For the sign-in pages, email, the API, and every account that has not picked a language of its own.',
-            )}
-        >
-            <Form
-                {...updateLocale.form()}
-                options={{ preserveScroll: true }}
-                onSuccess={() => window.location.reload()}
-                className="flex flex-wrap items-center gap-4"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <input type="hidden" name="locale" value={value} />
-                        <Select value={value} onValueChange={setValue}>
-                            <SelectTrigger
-                                id="default-locale"
-                                aria-label={t('Default language')}
-                                aria-invalid={errors.locale ? true : undefined}
-                                className="w-72 rounded-xl bg-card px-3.5 data-[size=default]:h-11"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl">
-                                {locales.map((locale) => (
-                                    <SelectItem
-                                        key={locale.value}
-                                        value={locale.value}
-                                        lang={locale.value}
-                                    >
-                                        {locale.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Button
-                            type="submit"
-                            disabled={processing || value === current}
-                        >
-                            {processing ? <Spinner /> : <Languages />}
-                            {t('Save language')}
-                        </Button>
-                        {errors.locale && (
-                            <p className="w-full text-xs text-destructive">
-                                {errors.locale}
-                            </p>
-                        )}
                     </>
                 )}
             </Form>

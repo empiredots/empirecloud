@@ -248,7 +248,7 @@ func installOptions() InstallOptions {
 		AdminUser:     "budiadmin",
 		AdminEmail:    "budi@example.com",
 		AdminPassword: "admin-Secret-123",
-		Locale:        "id_ID",
+		Locale:        "en_US",
 		DBName:        "budi_wp1",
 		DBUser:        "budi_wp1",
 		DBPassword:    "dbSecret0123456789",
@@ -286,7 +286,7 @@ func TestInstallRunsWPCLIAsTheAccountWithItsSecretsOnStdin(t *testing.T) {
 	if download.Program != "/usr/bin/php8.3" || download.Args[0] != "/usr/local/bin/wp" ||
 		download.User != "budi" || download.UID != 1001 || download.Dir != "/home/budi/domains/example.com/public_html" ||
 		!slices.Contains(download.Args, "--path=/home/budi/domains/example.com/public_html") ||
-		!slices.Contains(download.Args, "--locale=id_ID") {
+		!slices.Contains(download.Args, "--locale=en_US") {
 		t.Fatalf("core download ran as %+v", download)
 	}
 

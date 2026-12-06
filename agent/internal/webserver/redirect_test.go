@@ -31,8 +31,8 @@ func TestApplyAliasServesTheFolderOfItsParent(t *testing.T) {
 		t.Fatalf("unexpected site folders %+v", env.sites)
 	}
 
-	nginx := env.read(env.nginxVhost("budi", "example.net"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.net"))
+	assertContains(t, "openresty vhost", vhost,
 		"server_name example.net www.example.net;",
 		"access_log "+env.cfg.LogDir+"/example.net.access.log;",
 		"root /home/budi/domains/example.com/public_html;",
@@ -79,14 +79,14 @@ func TestApplyForwardRedirectsEveryRequestToItsParent(t *testing.T) {
 		t.Fatalf("folders were prepared: %+v", env.sites)
 	}
 
-	nginx := env.read(env.nginxVhost("budi", "example.net"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.net"))
+	assertContains(t, "openresty vhost", vhost,
 		"server_name example.net www.example.net;",
 		"location ^~ /.well-known/acme-challenge/ {",
-		"include "+env.cfg.NginxDir+"/budi/suspended*.inc;",
+		"include "+env.cfg.OpenrestyDir+"/budi/suspended*.inc;",
 		"    location / {\n        return 301 $scheme://example.com$request_uri;\n    }\n}",
 	)
-	assertNotContains(t, "nginx vhost", nginx, "root /home", "proxy_pass", "<no value>")
+	assertNotContains(t, "openresty vhost", vhost, "root /home", "proxy_pass", "<no value>")
 
 	// The Apache vhost it had as an alias is gone.
 	env.assertMissing(env.apacheVhost("budi", "example.net"))
@@ -104,11 +104,11 @@ func TestRenderedForwardWithForcedHTTPS(t *testing.T) {
 	forward.ForceHTTPS = true
 	env.mustApply(forward)
 
-	nginx := env.read(env.nginxVhost("budi", "example.net"))
+	vhost := env.read(env.openrestyVhost("budi", "example.net"))
 
-	if strings.Count(nginx, "return 301 https://$host$request_uri;") != 1 ||
-		strings.Count(nginx, "return 301 $scheme://example.com$request_uri;") != 1 {
-		t.Fatalf("port 80 must go to HTTPS and port 443 to the parent:\n%s", nginx)
+	if strings.Count(vhost, "return 301 https://$host$request_uri;") != 1 ||
+		strings.Count(vhost, "return 301 $scheme://example.com$request_uri;") != 1 {
+		t.Fatalf("port 80 must go to HTTPS and port 443 to the parent:\n%s", vhost)
 	}
 }
 
@@ -124,7 +124,7 @@ func TestRenderedRedirects(t *testing.T) {
 	}
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 
 	blocks := []string{
 		"    # Redirect /docs/v1.2.\n" +
@@ -151,21 +151,21 @@ func TestRenderedRedirects(t *testing.T) {
 			"    }",
 	}
 
-	// Nginx uses the first regular expression that matches, so the longest
+	// OpenResty uses the first regular expression that matches, so the longest
 	// path comes first, and all come before the site's own locations.
-	last := strings.Index(nginx, "include "+env.cfg.NginxDir+"/budi/suspended*.inc;")
+	last := strings.Index(vhost, "include "+env.cfg.OpenrestyDir+"/budi/suspended*.inc;")
 
 	for _, block := range append(blocks, "location ~ /\\.(?!well-known(?:/|$)) {") {
-		index := strings.Index(nginx, block)
+		index := strings.Index(vhost, block)
 		if index <= last {
-			t.Fatalf("block missing or out of order:\n%s\n\nin:\n%s", block, nginx)
+			t.Fatalf("block missing or out of order:\n%s\n\nin:\n%s", block, vhost)
 		}
 
 		last = index
 	}
 
-	if strings.Count(nginx, "{") != strings.Count(nginx, "}") {
-		t.Fatalf("unbalanced braces:\n%s", nginx)
+	if strings.Count(vhost, "{") != strings.Count(vhost, "}") {
+		t.Fatalf("unbalanced braces:\n%s", vhost)
 	}
 }
 
@@ -179,7 +179,7 @@ func TestAnAliasCanHaveRedirectsOfItsOwn(t *testing.T) {
 	alias.Redirects = []Redirect{{Path: "/promo", Destination: "https://example.com/sale", Status: 302}}
 	env.mustApply(alias)
 
-	assertContains(t, "alias vhost", env.read(env.nginxVhost("budi", "example.net")),
+	assertContains(t, "alias vhost", env.read(env.openrestyVhost("budi", "example.net")),
 		"location ~ ^/promo/?$ {\n        return 302 \"https://example.com/sale$is_args$args\";")
 }
 
@@ -239,7 +239,7 @@ func TestSiteValidateRefusesUnsafeValues(t *testing.T) {
 			}
 
 			env.assertCalls()
-			env.assertMissing(env.nginxVhost("budi", "example.com"))
+			env.assertMissing(env.openrestyVhost("budi", "example.com"))
 		})
 	}
 }

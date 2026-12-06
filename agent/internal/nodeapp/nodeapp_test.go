@@ -113,15 +113,15 @@ func TestProvisionWritesEnvUnitAndStarts(t *testing.T) {
 		"WorkingDirectory=/home/budi/domains/example.com/public_html",
 		"ExecStart=/usr/bin/node .output/server/index.mjs",
 		"EnvironmentFile=" + m.cfg.ConfDir + "/example.com.env",
-		// The socket directory is 0710 budi:empirehost-nginx with the setgid bit, so
-		// only budi and Nginx can reach the socket, never another tenant.
+		// The socket directory is 0710 budi:empirehost-openresty with the setgid bit, so
+		// only budi and OpenResty can reach the socket, never another tenant.
 		"UMask=0007",
 		"ExecStartPre=+/usr/bin/install -d -m 0755 -o root -g root /run/empirehost-nodeapp",
-		"ExecStartPre=+/usr/bin/install -d -m 2710 -o budi -g empirehost-nginx /run/empirehost-nodeapp/budi",
+		"ExecStartPre=+/usr/bin/install -d -m 2710 -o budi -g empirehost-openresty /run/empirehost-nodeapp/budi",
 		"ExecStartPre=+/usr/bin/rm -f /run/empirehost-nodeapp/budi/example.com.sock",
 		// A suspended account's app does not start again, also after a reboot
 		// or a re-provision: the web server writes this file on suspend.
-		"ConditionPathExists=!/etc/nginx/empirehost/budi/suspended.inc",
+		"ConditionPathExists=!/etc/openresty/empirehost/budi/suspended.inc",
 	} {
 		if !strings.Contains(string(unit), want) {
 			t.Errorf("unit missing %q\n%s", want, unit)

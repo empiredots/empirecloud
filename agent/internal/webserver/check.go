@@ -3,7 +3,7 @@ package webserver
 import "empirehost/agent/internal/drift"
 
 // CheckDomain renders every file EmpireHost writes for a domain and its account —
-// the Nginx and Apache vhosts, the PHP-FPM pool section and master, the
+// the OpenResty and Apache vhosts, the PHP-FPM pool section and master, the
 // php-guard prepend, the password-protected-folder htpasswd files, and the
 // suspended page when the account is suspended — and reports where the files
 // on disk differ, without changing anything. Reads are safe without the write
@@ -18,12 +18,12 @@ func (m *Manager) CheckDomain(site Site) (drift.Report, error) {
 	var report drift.Report
 	data := m.siteData(site)
 
-	nginx, err := render("nginx-vhost.conf.tmpl", data)
+	vhost, err := render("openresty-vhost.conf.tmpl", data)
 	if err != nil {
 		return drift.Report{}, err
 	}
 
-	report.Add(drift.CompareFile("nginx-vhost", m.nginxVhost(site.User, site.Domain), nginx))
+	report.Add(drift.CompareFile("openresty-vhost", m.openrestyVhost(site.User, site.Domain), vhost))
 
 	if site.Kind != KindForward && !site.NodeApp {
 		apache, err := render("apache-vhost.conf.tmpl", data)

@@ -36,7 +36,7 @@ class WordpressService
      *
      * @var array<string, string>
      */
-    public const LOCALES = ['id' => 'id_ID', 'en' => 'en_US'];
+    public const LOCALES = ['en' => 'en_US'];
 
     /** A folder inside a website a site may live in: at most two names. */
     public const PATH_PATTERN = '/^([A-Za-z0-9][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,99})?)?$/D';

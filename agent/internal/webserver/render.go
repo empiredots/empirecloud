@@ -24,7 +24,7 @@ var templates = template.Must(template.New("").Option("missingkey=error").ParseF
 var phpVersionDirPattern = regexp.MustCompile(`^[0-9]\.[0-9]$`)
 
 // nodeSocketRoot is where the nodeapp package puts each account's app sockets
-// (nodeapp.socketRoot). Nginx reverse-proxies a Node app domain to
+// (nodeapp.socketRoot). OpenResty reverse-proxies a Node app domain to
 // nodeSocketRoot/<user>/<domain>.sock; both sides must agree on the path.
 const nodeSocketRoot = "/run/empirehost-nodeapp"
 
@@ -36,21 +36,21 @@ type siteData struct {
 	LogDir       string
 	// WordpressLoginLog also logs the website's WordPress sign-ins, for
 	// fail2ban; empty for none.
-	WordpressLoginLog string
-	NginxAccountDir   string
+	WordpressLoginLog   string
+	OpenrestyAccountDir string
 	// Backend and TLSBackend are the addresses of the website's Apache
 	// vhosts: plain for the requests that came over HTTP, TLS for those
 	// that came over HTTPS.
 	Backend    string
 	TLSBackend string
-	// ProxyTo is where Nginx sends the requests Apache answers: Backend,
+	// ProxyTo is where OpenResty sends the requests Apache answers: Backend,
 	// or in the HTTPS server (OverTLS) tlsProxyTo, Apache over TLS.
 	ProxyTo    string
 	tlsProxyTo string
-	// CustomNginx and CustomApache are the administrator's additions every
+	// CustomOpenresty and CustomApache are the administrator's additions every
 	// website's vhosts include; empty for none.
-	CustomNginx  string
-	CustomApache string
+	CustomOpenresty string
+	CustomApache    string
 	// Listen are the addresses the site's servers listen on, each followed
 	// by the port: "" (every IPv4 address), "[::]:" (every IPv6 address),
 	// or "192.0.2.10:" and "[2001:db8::10]:" for its own.
@@ -60,7 +60,7 @@ type siteData struct {
 	PHP      bool
 	Socket   string
 	PoolName string
-	// ClientMaxBodySize is the largest request body Nginx accepts, enough
+	// ClientMaxBodySize is the largest request body OpenResty accepts, enough
 	// for the website's POST limit.
 	ClientMaxBodySize string
 	// AcmeDir is the webroot of Let's Encrypt challenges.
@@ -77,7 +77,7 @@ type siteData struct {
 	// ForwardTo is the domain a forward redirects every request to; empty
 	// for a site that serves a folder.
 	ForwardTo string
-	// Redirects are the site's URL redirects, in the order Nginx checks
+	// Redirects are the site's URL redirects, in the order OpenResty checks
 	// them.
 	Redirects []redirectData
 	// ErrorPages are the site's own error pages, by status.
@@ -86,7 +86,7 @@ type siteData struct {
 	Protected []protectedData
 	// Hotlink, when set, refuses other websites' requests for some files.
 	Hotlink *hotlinkData
-	// StaticPattern matches the files Nginx serves from disk, and
+	// StaticPattern matches the files OpenResty serves from disk, and
 	// StaticTypes are the content types the site sets for some of them.
 	StaticPattern string
 	StaticTypes   []mimeData
@@ -181,7 +181,7 @@ type unitData struct {
 	PHPTag           string
 	Binary           string
 	PoolDir          string
-	NginxDir         string
+	OpenrestyDir     string
 	RuntimeDirectory string
 	// CustomPHPDir holds the administrator's php.ini additions for this
 	// version; empty for none.
@@ -223,44 +223,44 @@ func (m *Manager) siteData(site Site) siteData {
 	documentRoot := m.siteDocumentRoot(site)
 
 	return siteData{
-		User:              site.User,
-		Domain:            site.Domain,
-		DocumentRoot:      documentRoot,
-		ForwardTo:         forwardTo,
-		Redirects:         redirectsData(site.Redirects),
-		LogDir:            m.cfg.LogDir,
-		WordpressLoginLog: m.cfg.WordpressLoginLog,
-		NginxAccountDir:   m.nginxAccountDir(site.User),
-		Backend:           m.cfg.Backend,
-		TLSBackend:        m.cfg.TLSBackend,
-		ProxyTo:           "http://" + m.cfg.Backend,
-		tlsProxyTo:        "https://" + m.cfg.TLSUpstream,
-		Listen:            m.listenAddresses(site),
-		PHP:               !site.NoPHP,
-		Socket:            pool.Socket,
-		PoolName:          pool.PoolName,
-		ClientMaxBodySize: clientMaxBodySize(site.PHPSettings),
-		AcmeDir:           m.cfg.AcmeDir,
-		SSL:               site.SSL,
-		ForceHTTPS:        site.ForceHTTPS,
-		WWW:               wwwRedirect(site.WWW),
-		Certificate:       certificate,
-		CertificateKey:    certificateKey,
-		ErrorPages:        errorPagesData(site.ErrorPages),
-		Protected:         m.protectedData(site, documentRoot),
-		Hotlink:           hotlinkTemplateData(site.Domain, site.Hotlink),
-		StaticPattern:     strings.Join(StaticExtensions, "|"),
-		StaticTypes:       mimeTypesData(site.MIMETypes, isStaticExtension),
-		MIMETypes:         mimeTypesData(site.MIMETypes, nil),
-		PHPPattern:        phpPattern(site.PHPExtensions),
-		CGI:               site.CGI,
-		Suspended:         site.Suspended,
-		NodeApp:           site.NodeApp,
-		NodeProxyTo:       nodeProxyTo(site),
-		ModSecEngine:      site.ModSecurity.EngineDirective(),
-		ModSecAuditLog:    filepath.Join(m.cfg.LogDir, site.Domain+".modsec_audit.log"),
-		CustomNginx:       m.cfg.CustomNginx,
-		CustomApache:      m.cfg.CustomApache,
+		User:                site.User,
+		Domain:              site.Domain,
+		DocumentRoot:        documentRoot,
+		ForwardTo:           forwardTo,
+		Redirects:           redirectsData(site.Redirects),
+		LogDir:              m.cfg.LogDir,
+		WordpressLoginLog:   m.cfg.WordpressLoginLog,
+		OpenrestyAccountDir: m.openrestyAccountDir(site.User),
+		Backend:             m.cfg.Backend,
+		TLSBackend:          m.cfg.TLSBackend,
+		ProxyTo:             "http://" + m.cfg.Backend,
+		tlsProxyTo:          "https://" + m.cfg.TLSUpstream,
+		Listen:              m.listenAddresses(site),
+		PHP:                 !site.NoPHP,
+		Socket:              pool.Socket,
+		PoolName:            pool.PoolName,
+		ClientMaxBodySize:   clientMaxBodySize(site.PHPSettings),
+		AcmeDir:             m.cfg.AcmeDir,
+		SSL:                 site.SSL,
+		ForceHTTPS:          site.ForceHTTPS,
+		WWW:                 wwwRedirect(site.WWW),
+		Certificate:         certificate,
+		CertificateKey:      certificateKey,
+		ErrorPages:          errorPagesData(site.ErrorPages),
+		Protected:           m.protectedData(site, documentRoot),
+		Hotlink:             hotlinkTemplateData(site.Domain, site.Hotlink),
+		StaticPattern:       strings.Join(StaticExtensions, "|"),
+		StaticTypes:         mimeTypesData(site.MIMETypes, isStaticExtension),
+		MIMETypes:           mimeTypesData(site.MIMETypes, nil),
+		PHPPattern:          phpPattern(site.PHPExtensions),
+		CGI:                 site.CGI,
+		Suspended:           site.Suspended,
+		NodeApp:             site.NodeApp,
+		NodeProxyTo:         nodeProxyTo(site),
+		ModSecEngine:        site.ModSecurity.EngineDirective(),
+		ModSecAuditLog:      filepath.Join(m.cfg.LogDir, site.Domain+".modsec_audit.log"),
+		CustomOpenresty:     m.cfg.CustomOpenresty,
+		CustomApache:        m.cfg.CustomApache,
 	}
 }
 
@@ -270,7 +270,7 @@ func (m *Manager) siteData(site Site) siteData {
 // the nodeapp package points the app at (socketRoot/<user>/<domain>.sock). An
 // alias has no app of its own: it shows the website of its parent, so it
 // proxies to the parent's app. The trailing colon ends the socket path in
-// Nginx's http://unix:<path>: syntax.
+// OpenResty's http://unix:<path>: syntax.
 func nodeProxyTo(site Site) string {
 	if !site.NodeApp {
 		return ""
@@ -383,7 +383,7 @@ func (m *Manager) unitData(version string) unitData {
 		PHPTag:           phpTag(version),
 		Binary:           m.phpFPMBinary(version),
 		PoolDir:          m.poolVersionDir(version),
-		NginxDir:         m.cfg.NginxDir,
+		OpenrestyDir:     m.cfg.OpenrestyDir,
 		RuntimeDirectory: filepath.Base(m.cfg.RunDir),
 	}
 }
@@ -464,16 +464,16 @@ func (m *Manager) unitTemplate(version string) string {
 	return m.cfg.UnitDir + "/empirehost-php" + phpTag(version) + "@.service"
 }
 
-func (m *Manager) nginxAccountDir(user string) string {
-	return m.cfg.NginxDir + "/" + user
+func (m *Manager) openrestyAccountDir(user string) string {
+	return m.cfg.OpenrestyDir + "/" + user
 }
 
 func (m *Manager) apacheAccountDir(user string) string {
 	return m.cfg.ApacheDir + "/" + user
 }
 
-func (m *Manager) nginxVhost(user, domain string) string {
-	return m.nginxAccountDir(user) + "/" + domain + ".conf"
+func (m *Manager) openrestyVhost(user, domain string) string {
+	return m.openrestyAccountDir(user) + "/" + domain + ".conf"
 }
 
 func (m *Manager) apacheVhost(user, domain string) string {
@@ -481,14 +481,14 @@ func (m *Manager) apacheVhost(user, domain string) string {
 }
 
 func (m *Manager) suspendedFile(user string) string {
-	return m.nginxAccountDir(user) + "/suspended.inc"
+	return m.openrestyAccountDir(user) + "/suspended.inc"
 }
 
 // removedDomainsFile lists the domains of an account whose vhosts
 // RemoveAccount removed but whose certificates may still exist. It has no
 // .conf suffix, so neither web server ever loads it.
 func (m *Manager) removedDomainsFile(user string) string {
-	return m.nginxAccountDir(user) + "/.removed-domains"
+	return m.openrestyAccountDir(user) + "/.removed-domains"
 }
 
 // certificateDir is the folder certbot keeps the current certificate of

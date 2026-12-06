@@ -17,7 +17,7 @@ class WebmailController extends Controller
      * Open webmail for one of the signed-in account's mailboxes. The page
      * posts the ticket to the returned URL; the cookie binds it to this
      * browser. Cookies ignore ports, so Roundcube (port 443) receives a
-     * binding in the POST body for mail.<domain> (the cookie is set only when
+     * binding in the POST body for webmail.<domain> (the cookie is set only when
      * webmail shares the panel hostname).
      *
      * @throws ValidationException

@@ -38,8 +38,8 @@ func TestRenderedErrorPages(t *testing.T) {
 	site.ErrorPages = []int{503, 404, 401}
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost", vhost,
 		"    error_page 401 /.errors/401.html;\n"+
 			"    error_page 404 /.errors/404.html;\n"+
 			"    error_page 502 503 504 /.errors/503.html;\n",
@@ -56,8 +56,8 @@ func TestRenderedErrorPages(t *testing.T) {
 	// Without a protected directory nothing needs opening up.
 	assertNotContains(t, "apache vhost", apache, "<Directory", "<no value>")
 
-	if strings.Count(nginx, "{") != strings.Count(nginx, "}") {
-		t.Fatalf("unbalanced braces:\n%s", nginx)
+	if strings.Count(vhost, "{") != strings.Count(vhost, "}") {
+		t.Fatalf("unbalanced braces:\n%s", vhost)
 	}
 }
 
@@ -91,11 +91,11 @@ func TestProtectedDirectoriesAskForALoginInBothWebServers(t *testing.T) {
 		}
 	}
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 
 	// After the hidden files, which stay refused, and before the static
 	// files, which would otherwise be served without a login.
-	assertInOrder(t, nginx,
+	assertInOrder(t, vhost,
 		"location ~ /\\.(?!well-known(?:/|$)) {",
 		"    # /admin.v2 and everything in it ask for a username and password.\n"+
 			"    location ~ ^/admin\\.v2(?:/|$) {\n"+
@@ -123,8 +123,8 @@ func TestProtectedDirectoriesAskForALoginInBothWebServers(t *testing.T) {
 		"    AddType video/x-custom .mp4\n",
 	)
 
-	if strings.Count(nginx, "{") != strings.Count(nginx, "}") {
-		t.Fatalf("unbalanced braces:\n%s", nginx)
+	if strings.Count(vhost, "{") != strings.Count(vhost, "}") {
+		t.Fatalf("unbalanced braces:\n%s", vhost)
 	}
 
 	// The file of a domain whose name only starts the same is not touched.
@@ -158,7 +158,7 @@ func TestARejectedConfigurationPutsTheUserFilesBack(t *testing.T) {
 	env.mustApply(site)
 
 	file := env.manager.htpasswdFile("budi", "example.com", "/admin")
-	env.runner.fail = []string{"nginx -t"}
+	env.runner.fail = []string{"openresty -t"}
 
 	changed := site
 	changed.ProtectedDirectories = []ProtectedDirectory{{Path: "/admin", Realm: "Admin", Users: []ProtectedUser{{Name: "siti", Hash: otherTestHash}}}}
@@ -191,8 +191,8 @@ func TestRenderedHotlinkProtection(t *testing.T) {
 	site.Hotlink = &Hotlink{Extensions: []string{"jpg", "png"}, Domains: []string{"partner.example.org"}, AllowDirect: true}
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost", vhost,
 		"    valid_referers none blocked server_names *.example.com partner.example.org *.partner.example.org;\n"+
 			"    set $empirehost_hotlink \"\";\n"+
 			"    if ($uri ~* \"\\.(?:jpg|png)$\") {\n"+
@@ -204,13 +204,13 @@ func TestRenderedHotlinkProtection(t *testing.T) {
 	)
 
 	// Checked before any location, so no location can serve the file.
-	assertInOrder(t, nginx, "suspended*.inc;", "valid_referers", "location ~ /\\.(?!well-known(?:/|$))")
+	assertInOrder(t, vhost, "suspended*.inc;", "valid_referers", "location ~ /\\.(?!well-known(?:/|$))")
 
 	site.Hotlink = &Hotlink{Extensions: []string{"mp4"}, RedirectTo: "https://cdn.example.net/blocked.png"}
 	env.mustApply(site)
 
-	nginx = env.read(env.nginxVhost("budi", "example.com"))
-	assertContains(t, "nginx vhost", nginx,
+	vhost = env.read(env.openrestyVhost("budi", "example.com"))
+	assertContains(t, "openresty vhost", vhost,
 		"    valid_referers server_names *.example.com;\n",
 		"        return 302 \"https://cdn.example.net/blocked.png\";\n",
 	)
@@ -224,10 +224,10 @@ func TestMIMETypesAndPHPExtensions(t *testing.T) {
 	site.PHPExtensions = []string{"html", "inc"}
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	// Nginx only needs the types of the files it serves itself.
-	assertContains(t, "nginx vhost", nginx, "location ~* \\.js$ {\n            types {}\n            default_type text/javascript;")
-	assertNotContains(t, "nginx vhost", nginx, "foo")
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	// OpenResty only needs the types of the files it serves itself.
+	assertContains(t, "openresty vhost", vhost, "location ~* \\.js$ {\n            types {}\n            default_type text/javascript;")
+	assertNotContains(t, "openresty vhost", vhost, "foo")
 
 	apache := env.read(env.apacheVhost("budi", "example.com"))
 	assertContains(t, "apache vhost", apache,
@@ -261,7 +261,7 @@ func TestCGIRunsInApacheAsTheAccount(t *testing.T) {
 
 	// After the protected folders, which still ask for a login, and before
 	// the static files, so no script is ever served as text.
-	assertInOrder(t, env.read(env.nginxVhost("budi", "example.com")),
+	assertInOrder(t, env.read(env.openrestyVhost("budi", "example.com")),
 		"location ~ ^/admin(?:/|$) {",
 		"    location ~ ^/cgi-bin/ {\n        proxy_pass http://127.0.0.1:8080;",
 		"\n    location ~* \\.(?:css|js|",
@@ -279,7 +279,7 @@ func TestCGIRunsInApacheAsTheAccount(t *testing.T) {
 	env.mustApply(site)
 
 	assertNotContains(t, "apache vhost", env.read(env.apacheVhost("budi", "example.com")), "Suexec", "ExecCGI")
-	assertNotContains(t, "nginx vhost", env.read(env.nginxVhost("budi", "example.com")), "cgi-bin")
+	assertNotContains(t, "openresty vhost", env.read(env.openrestyVhost("budi", "example.com")), "cgi-bin")
 }
 
 func TestASuspendedWebsiteShowsTheUnavailablePage(t *testing.T) {
@@ -289,10 +289,10 @@ func TestASuspendedWebsiteShowsTheUnavailablePage(t *testing.T) {
 	site.Suspended = true
 	env.mustApply(site)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 
 	// The same page as a suspended account, before any location.
-	assertInOrder(t, nginx,
+	assertInOrder(t, vhost,
 		"suspended*.inc;",
 		"    default_type text/html;\n    return 503 '<!doctype html>",
 		"temporarily unavailable",
@@ -305,16 +305,16 @@ func TestASuspendedWebsiteShowsTheUnavailablePage(t *testing.T) {
 	}
 
 	page := env.read(env.manager.suspendedFile("budi"))
-	start := strings.Index(nginx, "return 503 '")
-	end := strings.Index(nginx[start:], "';") + start
+	start := strings.Index(vhost, "return 503 '")
+	end := strings.Index(vhost[start:], "';") + start
 
-	if !strings.Contains(page, nginx[start:end]) {
-		t.Fatalf("the website and the account show different pages:\n%s\n%s", page, nginx[start:end])
+	if !strings.Contains(page, vhost[start:end]) {
+		t.Fatalf("the website and the account show different pages:\n%s\n%s", page, vhost[start:end])
 	}
 
 	site.Suspended = false
 	env.mustApply(site)
-	assertNotContains(t, "nginx vhost", env.read(env.nginxVhost("budi", "example.com")), "return 503")
+	assertNotContains(t, "openresty vhost", env.read(env.openrestyVhost("budi", "example.com")), "return 503")
 }
 
 func TestSiteValidateRefusesUnsafeWebSettings(t *testing.T) {
@@ -402,7 +402,7 @@ func TestSiteValidateRefusesUnsafeWebSettings(t *testing.T) {
 			}
 
 			env.assertCalls()
-			env.assertMissing(env.nginxVhost("budi", "example.com"))
+			env.assertMissing(env.openrestyVhost("budi", "example.com"))
 		})
 	}
 }

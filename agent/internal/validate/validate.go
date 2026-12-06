@@ -23,7 +23,7 @@ var reservedUsernames = map[string]bool{
 	"adm": true, "apache": true, "backup": true, "bin": true, "clamav": true, "daemon": true,
 	"dnsmasq": true, "dovecot": true, "dovenull": true, "ftp": true, "games": true, "gnats": true,
 	"irc": true, "landscape": true, "list": true, "lp": true, "lxd": true, "mail": true, "man": true,
-	"messagebus": true, "mysql": true, "news": true, "nginx": true, "nobody": true, "empirehostd": true,
+	"messagebus": true, "mysql": true, "news": true, "openresty": true, "nobody": true, "empirehostd": true,
 	"empirehost": true, "operator": true, "pdns": true, "polkitd": true, "pollinate": true,
 	"postfix": true, "proxy": true, "pureftpd": true, "redis": true, "root": true, "rspamd": true,
 	"sshd": true, "staff": true, "sudo": true, "sync": true, "sys": true, "syslog": true,

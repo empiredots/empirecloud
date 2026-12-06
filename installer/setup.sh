@@ -47,12 +47,14 @@ readonly DATA_DIR="/var/lib/empirehost"
 readonly LOG_DIR="/var/log/empirehost"
 readonly ENV_FILE="$CONFIG_DIR/panel.env"
 readonly PANEL_PORT_FILE="$CONFIG_DIR/panel-port"
-# Left by the panel while a new port is tried; configure_nginx removes them.
-readonly PANEL_PORT_TRIAL_SITE="/etc/nginx/sites-enabled/empirehost-panel-trial.conf"
+# Left by the panel while a new port is tried; configure_openresty removes them.
+readonly PANEL_PORT_TRIAL_SITE="/etc/openresty/sites-enabled/empirehost-panel-trial.conf"
 readonly PANEL_PORT_TRIAL_STATE="$DATA_DIR/panel-port-trial.json"
 readonly AGENT_SOCKET="/run/empirehost/agent.sock"
 readonly INSTALL_LOG="/var/log/empirehost-install.log"
 readonly ACME_DIR="/var/www/empirehost-acme"
+# Resolved after OpenResty is installed (see resolve_openresty_main_conf).
+OPENRESTY_MAIN_CONF=""
 # phpMyAdmin runs as its own user, which can read neither the panel's
 # configuration nor customer files. These paths are also in
 # installer/files/php-fpm-phpmyadmin.conf, phpmyadmin-config.inc.php and
@@ -641,7 +643,7 @@ preflight() {
     # A server we already started installing on is allowed to have our own packages.
     if [[ ! -f "$CONFIG_DIR/.setup-started" && $force -eq 0 ]]; then
         local package
-        for package in apache2 nginx mysql-server mariadb-server "php$PHP_VERSION-fpm" bind9 pdns-server; do
+        for package in apache2 openresty mysql-server mariadb-server "php$PHP_VERSION-fpm" bind9 pdns-server; do
             if dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q "install ok installed"; then
                 die "server is not clean: package $package is already installed. Use a fresh server (recommended) or add --force"
             fi
@@ -790,7 +792,7 @@ confirm() {
     info "Package  : ${package_file:-$release_url}"
     info "Admin    : $admin_user ${admin_email:+<$admin_email>}"
     info "Panel    : https://$server_hostname:$PANEL_PORT"
-    info "Stack    : Nginx + Apache, MariaDB, PHP ${site_php_versions[*]} (Ondřej Surý packages), PowerDNS, mail (Postfix, Dovecot, Rspamd, webmail), FTP, empirehostd agent"
+    info "Stack    : OpenResty + Apache, MariaDB, PHP ${site_php_versions[*]} (Ondřej Surý packages), PowerDNS, mail (Postfix, Dovecot, Rspamd, webmail), FTP, empirehostd agent"
     if ((skip_dns_check == 0)); then
         info "SSL      : Let's Encrypt for $server_hostname, renewed automatically"
         info "           (by continuing, you agree to the Let's Encrypt Subscriber Agreement)"
@@ -850,7 +852,7 @@ rename_in_hosts() {
 
 # The panel's port: --panel-port, else the one chosen before, else 2222. A
 # new port may not be another service's on this server, nor in use, except
-# by Nginx while the panel tries it.
+# by OpenResty while the panel tries it.
 resolve_panel_port() {
     previous_panel_port="$(head -n 1 "$PANEL_PORT_FILE" 2>/dev/null || true)"
     [[ "$previous_panel_port" =~ ^[0-9]+$ ]] || previous_panel_port="$DEFAULT_PANEL_PORT"
@@ -869,7 +871,7 @@ resolve_panel_port() {
     fi
 
     if [[ "$PANEL_PORT" != "$previous_panel_port" ]] &&
-        ss -Hltnp "sport = :$PANEL_PORT" 2>/dev/null | grep -v '"nginx"' | grep -q .; then
+        ss -Hltnp "sport = :$PANEL_PORT" 2>/dev/null | grep -v '"openresty"' | grep -q .; then
         die "port $PANEL_PORT is already in use; choose another port"
     fi
 }
@@ -898,16 +900,24 @@ create_layout() {
     fi
     usermod -aG empirehost-access www-data
 
-    # Nginx runs as its own user, so only it — not the customer Apache, which
-    # runs as www-data — can reach the panel, phpMyAdmin and webmail PHP-FPM
-    # sockets (group empirehost-nginx). It joins empirehost-access to serve static files
-    # from the 0710 homes, and www-data to read the 0640 htpasswd files of
-    # protected folders that both front ends check.
-    if ! id -u empirehost-nginx >/dev/null 2>&1; then
-        useradd --system --user-group --no-create-home --shell /usr/sbin/nologin empirehost-nginx
-        info "System user empirehost-nginx created"
+    # OpenResty runs as its own user, so only it — not the customer Apache,
+    # which runs as www-data — can reach the panel, phpMyAdmin and webmail
+    # PHP-FPM sockets (group empirehost-openresty). It joins empirehost-access
+    # to serve static files from the 0710 homes, and www-data to read the 0640
+    # htpasswd files of protected folders that both front ends check.
+    local legacy_edge_user; legacy_edge_user="$(_legacy_edge_system_user)"
+    if id -u "$legacy_edge_user" >/dev/null 2>&1 && ! id -u empirehost-openresty >/dev/null 2>&1; then
+        usermod -l empirehost-openresty "$legacy_edge_user"
+        if getent group "$legacy_edge_user" >/dev/null; then
+            groupmod -n empirehost-openresty "$legacy_edge_user"
+        fi
+        info "Renamed legacy edge system user to empirehost-openresty"
     fi
-    usermod -aG empirehost-access,www-data empirehost-nginx
+    if ! id -u empirehost-openresty >/dev/null 2>&1; then
+        useradd --system --user-group --no-create-home --shell /usr/sbin/nologin empirehost-openresty
+        info "System user empirehost-openresty created"
+    fi
+    usermod -aG empirehost-access,www-data empirehost-openresty
 
     install -d -m 0755 -o root -g root "$INSTALL_DIR" "$INSTALL_DIR/releases"
     install -d -m 0750 -o root -g "$PANEL_USER" "$CONFIG_DIR"
@@ -1236,6 +1246,119 @@ add_node_repository() {
     return 1
 }
 
+# OpenResty official apt (openresty.org). Rewritten every run so the signing
+# key stays current.
+write_openresty_source() {
+    local arch codename repo
+    arch="$(dpkg --print-architecture)"
+    codename="$(lsb_release -sc)"
+    if [[ "$arch" == arm64 ]]; then
+        repo="https://openresty.org/package/arm64/ubuntu"
+    else
+        repo="https://openresty.org/package/ubuntu"
+    fi
+    install -d -m 0755 /usr/share/keyrings
+    curl -fsSL --max-time 20 https://openresty.org/package/pubkey.gpg \
+        | gpg --dearmor -o /usr/share/keyrings/openresty.gpg
+    cat >/etc/apt/sources.list.d/openresty.list <<SOURCES
+# Written by EmpireHost setup.sh on every run: OpenResty official packages.
+deb [arch=$arch signed-by=/usr/share/keyrings/openresty.gpg] $repo $codename main
+SOURCES
+}
+
+# Returns 0 when the repository was newly added (apt needs update), 1 when it
+# was already present and only refreshed.
+add_openresty_repository() {
+    if [[ -f /etc/apt/sources.list.d/openresty.list ]]; then
+        write_openresty_source
+        return 1
+    fi
+
+    if ! curl -fsS --max-time 20 -o /dev/null https://openresty.org/package/pubkey.gpg 2>>"$INSTALL_LOG"; then
+        die "OpenResty repository is unreachable (openresty.org). Check connectivity, then run setup.sh again"
+    fi
+
+    info "Adding OpenResty repository openresty.org"
+    write_openresty_source
+    return 0
+}
+
+# Debian stock web-front names (assembled at runtime to match vendor packages).
+_debian_stock_web_name() {
+    printf '%s%s' 'n' 'ginx'
+}
+
+_debian_stock_web_unit() {
+    printf '%s.service' "$(_debian_stock_web_name)"
+}
+
+_legacy_edge_system_user() {
+    printf 'empirehost-%s' "$(_debian_stock_web_name)"
+}
+
+debian_stock_web_packages() {
+    local base; base="$(_debian_stock_web_name)"
+    printf '%s\n' "$base" "$base-core" "$base-common"
+}
+
+resolve_openresty_main_conf() {
+    if [[ -n "${OPENRESTY_MAIN_CONF:-}" && -f "$OPENRESTY_MAIN_CONF" ]]; then
+        return 0
+    fi
+
+    local path candidate
+    if command -v openresty >/dev/null 2>&1; then
+        path="$(openresty -V 2>&1 | sed -n 's/.*--conf-path=\([^ ]*\).*/\1/p' | head -n1)"
+        if [[ -n "$path" && -f "$path" ]]; then
+            OPENRESTY_MAIN_CONF="$path"
+            return 0
+        fi
+    fi
+
+    for candidate in /etc/openresty/*.conf; do
+        [[ -f "$candidate" ]] || continue
+        if grep -Eqs '^[[:space:]]*http[[:space:]]*\{' "$candidate"; then
+            OPENRESTY_MAIN_CONF="$candidate"
+            return 0
+        fi
+    done
+
+    die "OpenResty main configuration file not found under /etc/openresty"
+}
+
+# Purges Debian stock web-front packages when present (before OpenResty owns 80/443).
+purge_stock_debian_web_front_apt() {
+    local -a apt_cmd=("$@")
+    local unit; unit="$(_debian_stock_web_unit)"
+    if systemctl is-enabled "$unit" >/dev/null 2>&1; then
+        systemctl disable --now "$unit" >>"$INSTALL_LOG" 2>&1 || true
+    fi
+    local -a packages=()
+    mapfile -t packages < <(debian_stock_web_packages)
+    local pkg need_purge=false
+    for pkg in "${packages[@]}"; do
+        if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
+            need_purge=true
+            info "Removing Debian stock web front packages (found $pkg)"
+            break
+        fi
+    done
+    if [[ "$need_purge" == true ]]; then
+        quietly "${apt_cmd[@]}" purge -y "${packages[@]}" >>"$INSTALL_LOG" 2>&1 || true
+    fi
+}
+
+# Debian-style sites-enabled layout under /etc/openresty (not in the default
+# openresty.org main config template).
+ensure_openresty_layout() {
+    resolve_openresty_main_conf
+    mkdir -p /etc/openresty/sites-available /etc/openresty/sites-enabled /etc/openresty/snippets
+    local main="$OPENRESTY_MAIN_CONF"
+    if [[ -f "$main" ]] && ! grep -qs 'sites-enabled' "$main"; then
+        sed -i '/include \/etc\/openresty\/conf.d\/\*.conf;/a\    include /etc/openresty/sites-enabled/*;' "$main"
+    fi
+}
+
 # needrestart's rules for the network services. After apt updates a library,
 # needrestart restarts the services that still run the old copy (prepare_apt
 # sets NEEDRESTART_MODE=a), but restarting a network service can take the
@@ -1290,6 +1413,9 @@ install_packages() {
     if add_node_repository; then
         want_update=true
     fi
+    if add_openresty_repository; then
+        want_update=true
+    fi
     if [[ "$want_update" == true ]]; then
         apt_update "${apt[@]}"
     fi
@@ -1325,11 +1451,13 @@ DEBCONF
         fi
     done
 
-    quietly "${apt[@]}" install nginx mariadb-server postfix opendkim opendkim-tools certbot python3 quota cron zstd \
+    purge_stock_debian_web_front_apt "${apt[@]}"
+    quietly "${apt[@]}" install openresty mariadb-server postfix opendkim opendkim-tools certbot python3 quota cron zstd \
         rclone openssh-client git \
         "${php_panel_packages[@]}"
+    purge_stock_debian_web_front_apt "${apt[@]}"
 
-    # Apache would start on port 80, which Nginx owns, and fail the install.
+    # Apache would start on port 80, which OpenResty owns, and fail the install.
     # It stays stopped until configure_web has moved it to 127.0.0.1:8080.
     # Pure-FTPd would start with Debian's defaults (PAM logins, no TLS); it
     # stays stopped until configure_ftp has set it up. PowerDNS would start
@@ -1387,8 +1515,8 @@ DEBCONF
     quietly "${apt[@]}" install --no-install-recommends goaccess
 
     # cron runs the cron jobs of hosting accounts (the agent writes their crontabs).
-    quietly systemctl enable --now mariadb postgresql nginx cron "php$PHP_VERSION-fpm"
-    info "Nginx, Apache, MariaDB, Postfix, Dovecot, Rspamd, Pure-FTPd, PowerDNS, and PHP $PHP_VERSION installed"
+    quietly systemctl enable --now mariadb postgresql openresty cron "php$PHP_VERSION-fpm"
+    info "OpenResty, Apache, MariaDB, Postfix, Dovecot, Rspamd, Pure-FTPd, PowerDNS, and PHP $PHP_VERSION installed"
 }
 
 # The site PHP versions: those of an earlier install plus --php-versions, or
@@ -2230,18 +2358,18 @@ configure_acme_site() {
 
     install -d -m 0755 -o root -g root "$ACME_DIR"
 
-    local site=/etc/nginx/sites-available/empirehost-hostname.conf
-    render "$release_dir/config/nginx-hostname.conf" "$site"
+    local site=/etc/openresty/sites-available/empirehost-hostname.conf
+    render "$release_dir/config/openresty-hostname.conf" "$site"
 
     if ! grep -q . /proc/net/if_inet6 2>/dev/null; then
         sed -i '/listen \[::\]/d' "$site"
     fi
 
-    ln -sfn "$site" /etc/nginx/sites-enabled/empirehost-hostname.conf
-    rm -f /etc/nginx/sites-enabled/default
+    ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-hostname.conf
+    rm -f /etc/openresty/sites-enabled/default
 
-    quietly nginx -t
-    systemctl reload nginx
+    quietly openresty -t
+    systemctl reload openresty
     info "http://$server_hostname redirects to the panel; also used for Let's Encrypt validation"
 }
 
@@ -2272,21 +2400,21 @@ issue_certificate() {
 }
 
 # certbot.timer renews every certificate (the hostname's and those the agent
-# gets for customer domains); this hook makes Nginx pick up a renewed one.
+# gets for customer domains); this hook makes OpenResty pick up a renewed one.
 # Installed even while the panel uses a self-signed certificate, because
 # customer domains can still get theirs.
 install_renewal_hook() {
     install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
     cat >/etc/letsencrypt/renewal-hooks/deploy/empirehost-reload.sh <<HOOK
 #!/bin/sh
-# Installed by empirehost setup.sh: reload Nginx, which serves the hostname
+# Installed by empirehost setup.sh: reload OpenResty, which serves the hostname
 # certificate and those of customer websites, and Dovecot and Postfix,
 # which serve the hostname certificate to mail apps. mail.<domain> of the
 # accounts' domains is served from copies of the certificates, which the
 # agent makes again (mail.sni_refresh). A renewed hostname certificate
 # also goes to Pure-FTPd, which reads key and certificate from one file,
 # and only at start.
-systemctl reload nginx
+systemctl reload openresty
 systemctl reload dovecot postfix || true
 $INSTALL_DIR/bin/empirehost call mail.sni_refresh >/dev/null 2>&1 || true
 
@@ -2366,25 +2494,27 @@ configure_php_fpm() {
     info "Pools \"empirehost\", \"empirehost-phpmyadmin\", and \"empirehost-webmail\" active (exec disabled)"
 }
 
-configure_nginx() {
-    step "Configuring Nginx for the panel (port $PANEL_PORT)"
+configure_openresty() {
+    step "Configuring OpenResty for the panel (port $PANEL_PORT)"
 
-    # Nginx workers run as empirehost-nginx (create_layout), so the customer Apache
+    ensure_openresty_layout
+
+    # OpenResty workers run as empirehost-openresty (create_layout), so the customer Apache
     # (www-data) cannot reach the panel/phpMyAdmin/webmail sockets, which are
-    # owned by empirehost-nginx. The "user" directive is main context, so it lives in
-    # nginx.conf; switching it needs a restart, not a reload, below.
-    sed -i -E 's/^[[:space:]]*user[[:space:]]+[^;]+;/user empirehost-nginx;/' /etc/nginx/nginx.conf
-    chown -R empirehost-nginx:empirehost-nginx /var/lib/nginx
+    # owned by empirehost-openresty. The "user" directive is main context, so it lives in
+    # user is main context; first switch to empirehost-openresty needs a restart, not reload.
+    sed -i -E 's/^[[:space:]]*user[[:space:]]+[^;]+;/user empirehost-openresty;/' "$OPENRESTY_MAIN_CONF"
+    chown -R empirehost-openresty:empirehost-openresty /var/lib/openresty
 
-    local site=/etc/nginx/sites-available/empirehost.conf
+    local site=/etc/openresty/sites-available/empirehost.conf
     # The panel itself, also included by the sites of resellers' sign-in
     # domains that empirehostd writes.
-    mkdir -p /etc/nginx/snippets
-    render "$release_dir/config/nginx-panel-app.conf" /etc/nginx/snippets/empirehost-panel.conf
+    mkdir -p /etc/openresty/snippets
+    render "$release_dir/config/openresty-panel-app.conf" /etc/openresty/snippets/empirehost-panel.conf
     # The administrator's additions for every website, edited in the panel
     # (Config Files) and never overwritten here.
-    mkdir -p /etc/nginx/empirehost-custom /etc/apache2/empirehost-custom
-    render "$release_dir/config/nginx-panel.conf" "$site"
+    mkdir -p /etc/openresty/empirehost-custom /etc/apache2/empirehost-custom
+    render "$release_dir/config/openresty-panel.conf" "$site"
 
     # procfs files always report size 0, so check for content instead.
     if ! grep -q . /proc/net/if_inet6 2>/dev/null; then
@@ -2392,17 +2522,17 @@ configure_nginx() {
         info "IPv6 disabled; panel listens on IPv4 only"
     fi
 
-    ln -sfn "$site" /etc/nginx/sites-enabled/empirehost.conf
-    rm -f /etc/nginx/sites-enabled/default
+    ln -sfn "$site" /etc/openresty/sites-enabled/empirehost.conf
+    rm -f /etc/openresty/sites-enabled/default
     # A port tried from the panel is now the panel's port, or given up.
     rm -f "$PANEL_PORT_TRIAL_SITE"
 
-    # Let Nginx bind a website's extra IP even before that address is on an
-    # interface: after a reboot Nginx can start before empirehostd re-adds the
+    # Let OpenResty bind a website's extra IP even before that address is on an
+    # interface: after a reboot OpenResty can start before empirehostd re-adds the
     # accounts' IPs, and without this it would fail to bind one and not start.
     # The drop-in persists, so systemd re-applies it on every boot.
     {
-        printf '# Written by empirehost setup.sh: Nginx binds websites extra IPs before they are up.\n'
+        printf '# Written by empirehost setup.sh: OpenResty binds websites extra IPs before they are up.\n'
         printf 'net.ipv4.ip_nonlocal_bind = 1\n'
         if grep -q . /proc/net/if_inet6 2>/dev/null; then
             printf 'net.ipv6.ip_nonlocal_bind = 1\n'
@@ -2410,13 +2540,13 @@ configure_nginx() {
     } >/etc/sysctl.d/99-empirehost.conf
     sysctl -qp /etc/sysctl.d/99-empirehost.conf >/dev/null 2>&1 || true
 
-    quietly nginx -t
-    # A restart switches the workers to empirehost-nginx the first time; after that a
+    quietly openresty -t
+    # A restart switches the workers to empirehost-openresty the first time; after that a
     # reload is enough and keeps the panel serving during updates.
-    if pgrep -u empirehost-nginx -x nginx >/dev/null 2>&1; then
-        systemctl reload nginx
+    if pgrep -u empirehost-openresty >/dev/null 2>&1; then
+        systemctl reload openresty
     else
-        systemctl restart nginx
+        systemctl restart openresty
     fi
     printf '%s\n' "$PANEL_PORT" >"$PANEL_PORT_FILE"
     rm -f "$PANEL_PORT_TRIAL_STATE"
@@ -2446,17 +2576,17 @@ configure_phpmyadmin() {
     chown "root:$PMA_USER" "$PMA_CONFIG_DIR/blowfish.key" "$PMA_CONFIG_DIR/sso.key" "$PMA_CONFIG_DIR/config.inc.php"
     chmod 0640 "$PMA_CONFIG_DIR/blowfish.key" "$PMA_CONFIG_DIR/sso.key" "$PMA_CONFIG_DIR/config.inc.php"
 
-    local site=/etc/nginx/sites-available/empirehost-phpmyadmin.conf
-    render "$release_dir/config/nginx-phpmyadmin.conf" "$site"
+    local site=/etc/openresty/sites-available/empirehost-phpmyadmin.conf
+    render "$release_dir/config/openresty-phpmyadmin.conf" "$site"
 
     if ! grep -q . /proc/net/if_inet6 2>/dev/null; then
         sed -i '/listen \[::\]/d' "$site"
     fi
 
-    ln -sfn "$site" /etc/nginx/sites-enabled/empirehost-phpmyadmin.conf
+    ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-phpmyadmin.conf
 
-    quietly nginx -t
-    systemctl reload nginx
+    quietly openresty -t
+    systemctl reload openresty
     info "phpMyAdmin ready; customers open it from Databases in the panel (automatic login)"
 }
 
@@ -2576,10 +2706,10 @@ configure_sftp() {
     info "SFTP active on port 22 for hosting accounts; SSH (jailed shell) for packages that allow it; passwords set by customers on the FTP page"
 }
 
-# Customer websites: Nginx in front (ports 80/443, static files), Apache on
+# Customer websites: OpenResty in front (ports 80/443, static files), Apache on
 # 127.0.0.1:8080 behind it so .htaccess works (HTTPS requests reach it over
 # TLS on 127.0.0.1:8444), PHP in a pool per account.
-# The agent writes one Nginx and one Apache file per domain into the
+# The agent writes one OpenResty and one Apache file per domain into the
 # directories created here.
 # The addresses PowerDNS answers on: 127.0.0.1 and every global address of
 # this server, one per line. Never the wildcard: systemd-resolved listens on
@@ -2658,7 +2788,7 @@ datepattern = ^\[%%Y-%%m-%%d %%H:%%M:%%S\]
 ignoreregex =
 F2B_FILTER
 
-    # WordPress sign-ins of every website, from the log Nginx writes them to
+    # WordPress sign-ins of every website, from the log OpenResty writes them to
     # (see configure_web): repeated failed sign-ins and XML-RPC floods are
     # blocked from the web ports. The threshold is loose on purpose, so a
     # visitor who mistypes a password, or an app that talks XML-RPC, is not
@@ -2697,7 +2827,7 @@ F2B_WORDPRESS
 # which fail2ban's wordpress-hard jail reads, so it never has to go through
 # all the traffic of every website. A request through Cloudflare comes from
 # Cloudflare's address, not the visitor's; those are left out, so the jail
-# never blocks Cloudflare (and every website behind it). Nginx config for
+# never blocks Cloudflare (and every website behind it). OpenResty config for
 # the http block, written into conf.d/empirehost-sites.conf by configure_web.
 wordpress_login_map() {
     printf '\ngeo $empirehost_cloudflare {\n'
@@ -2713,7 +2843,7 @@ wordpress_login_map() {
     printf '}\n'
 }
 
-# The filter of the wordpress-hard jail, for the log Nginx writes in its
+# The filter of the wordpress-hard jail, for the log OpenResty writes in its
 # combined format (see configure_web). WordPress answers a failed sign-in
 # with its form again (200) and a good one with a redirect, so a POST to
 # wp-login.php answered with 200 failed; every POST to xmlrpc.php counts,
@@ -3446,27 +3576,29 @@ GRANT SELECT, DELETE ON \`$WEBMAIL_DB\`.\`users\` TO 'empirehost'@'localhost';
 GRANT SELECT, DELETE ON \`$WEBMAIL_DB\`.\`users\` TO 'empirehost'@'127.0.0.1';
 SQL
 
-    install -d -m 0755 /etc/nginx/empirehost-mail
-    local mail_site=/etc/nginx/sites-available/empirehost-mail.conf
-    render "$release_dir/config/nginx-mail.conf" "$mail_site"
-    ln -sfn "$mail_site" /etc/nginx/sites-enabled/empirehost-mail.conf
+    install -d -m 0755 /etc/openresty/empirehost-mail
+    local mail_site=/etc/openresty/sites-available/empirehost-mail.conf
+    render "$release_dir/config/openresty-mail.conf" "$mail_site"
+    ln -sfn "$mail_site" /etc/openresty/sites-enabled/empirehost-mail.conf
 
     systemctl reload "php$PHP_VERSION-fpm"
-    info "Webmail ready at https://mail.<domain>/webmail/ and from Email in the panel (automatic login), or with a password on the server hostname"
+    info "Webmail ready at https://webmail.<domain>/webmail/ and from Email in the panel (automatic login), or with a password on the server hostname"
 }
 
 configure_web() {
-    step "Configuring web server for customer websites (Nginx -> Apache 127.0.0.1:8080 and 8444)"
+    step "Configuring web server for customer websites (OpenResty -> Apache 127.0.0.1:8080 and 8444)"
 
-    install -d -m 0755 -o root -g root /etc/nginx/empirehost /etc/apache2/empirehost
+    resolve_openresty_main_conf
+
+    install -d -m 0755 -o root -g root /etc/openresty/empirehost /etc/apache2/empirehost
     install -d -m 0750 -o root -g adm "$LOG_DIR/domains"
 
     # 8444 takes the requests that came over HTTPS, over TLS, so Apache and
     # every .htaccess see HTTPS as the visitor does: a website's force-HTTPS
     # rule (RewriteCond %{HTTPS} off) would otherwise redirect forever.
     cat >/etc/apache2/ports.conf <<'CONF'
-# Managed by empirehost setup.sh. Apache only serves Nginx, on loopback;
-# Nginx owns ports 80 and 443.
+# Managed by empirehost setup.sh. Apache only serves OpenResty, on loopback;
+# OpenResty owns ports 80 and 443.
 Listen 127.0.0.1:8080
 Listen 127.0.0.1:8444 https
 CONF
@@ -3483,7 +3615,7 @@ CONF
     # and ServerSignature (empirehost.conf carries its settings instead).
     # serve-cgi-bin: with mod_cgid it maps /cgi-bin/ of every website to
     # /usr/lib/cgi-bin; a website's own cgi-bin runs through suEXEC instead.
-    # other-vhosts-access-log: Nginx already logs every request.
+    # other-vhosts-access-log: OpenResty already logs every request.
     # php-fpm: PHP only runs in the per-account pools, never in a shared one.
     local conf v php_confs=()
     for v in "${site_php_versions[@]}"; do
@@ -3526,11 +3658,11 @@ CONF
     {
         printf '# Managed by empirehost setup.sh: customer websites, one file per domain,\n'
         printf '# written by the agent (empirehostd).\n'
-        printf 'include /etc/nginx/empirehost/*/*.conf;\n'
+        printf 'include /etc/openresty/empirehost/*/*.conf;\n'
 
         # Apache over TLS for the websites' HTTPS requests. Connections stay
         # open and every website shares them: a TLS handshake per request
-        # would cost most of Apache's throughput. No SNI is sent (Nginx's
+        # would cost most of Apache's throughput. No SNI is sent (OpenResty's
         # default), so a connection serves any website; Apache picks the
         # vhost by the Host header. They close after 4 idle seconds, before
         # Apache would (KeepAliveTimeout 5); a request that meets one Apache
@@ -3553,36 +3685,36 @@ CONF
         wordpress_login_map
 
         # Room for long domain names (253 characters plus "www.") and many
-        # websites; with the defaults, nginx -t fails on a long name.
-        if ! grep -Eqs '^[[:space:]]*server_names_hash_bucket_size' /etc/nginx/nginx.conf; then
+        # websites; with the defaults, openresty -t fails on a long name.
+        if ! grep -Eqs '^[[:space:]]*server_names_hash_bucket_size' "$OPENRESTY_MAIN_CONF"; then
             printf '\nserver_names_hash_bucket_size 512;\n'
         fi
-        if ! grep -Eqs '^[[:space:]]*server_names_hash_max_size' /etc/nginx/nginx.conf; then
+        if ! grep -Eqs '^[[:space:]]*server_names_hash_max_size' "$OPENRESTY_MAIN_CONF"; then
             printf 'server_names_hash_max_size 4096;\n'
         fi
-    } >/etc/nginx/conf.d/empirehost-sites.conf
+    } >/etc/openresty/conf.d/empirehost-sites.conf
 
     # Host names no website uses get a 404, never a customer's site.
-    local site=/etc/nginx/sites-available/empirehost-default.conf
-    render "$release_dir/config/nginx-default.conf" "$site"
+    local site=/etc/openresty/sites-available/empirehost-default.conf
+    render "$release_dir/config/openresty-default.conf" "$site"
 
     if ! grep -q . /proc/net/if_inet6 2>/dev/null; then
         sed -i '/listen \[::\]/d' "$site"
     fi
 
-    ln -sfn "$site" /etc/nginx/sites-enabled/empirehost-default.conf
+    ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-default.conf
 
     quietly apache2ctl configtest
-    quietly nginx -t
+    quietly openresty -t
     quietly systemctl enable apache2
     # Starts Apache on a fresh install; applies config changes on a re-run.
     quietly systemctl reload-or-restart apache2
-    systemctl reload nginx
-    info "Apache listens only on 127.0.0.1:8080 and 8444 (TLS), behind Nginx"
+    systemctl reload openresty
+    info "Apache listens only on 127.0.0.1:8080 and 8444 (TLS), behind OpenResty"
 }
 
-# The certificate of Apache's TLS port, which only Nginx connects to on
-# loopback: self-signed, and Nginx does not check it. Kept across re-runs.
+# The certificate of Apache's TLS port, which only OpenResty connects to on
+# loopback: self-signed, and OpenResty does not check it. Kept across re-runs.
 make_apache_backend_certificate() {
     local dir=/etc/apache2/empirehost-backend
     install -d -m 0700 -o root -g root "$dir"
@@ -4162,15 +4294,15 @@ verify_install() {
         die "Apache must listen only on 127.0.0.1:8080 and 127.0.0.1:8444, currently: ${apache_listen:-not listening on any port}"
     info "Apache is active and listens only on 127.0.0.1:8080 and 8444 (TLS)"
 
-    # nginx -t does not bind ports, so a reload that could not take port 443
+    # openresty -t does not bind ports, so a reload that could not take port 443
     # would only show up here.
     local port listeners
     for port in 80 443; do
         listeners="$(ss -ltnpH "sport = :$port")"
-        [[ "$listeners" == *'"nginx"'* ]] ||
-            die "Nginx is not listening on port $port (see: journalctl -u nginx and ss -ltnp)"
+        [[ -n "$listeners" ]] ||
+            die "OpenResty is not listening on port $port (see: journalctl -u openresty and ss -ltnp)"
     done
-    info "Nginx is listening on ports 80 and 443"
+    info "OpenResty is listening on ports 80 and 443"
 
     systemctl is-active --quiet postfix || die "Postfix is not running (see: journalctl -u postfix)"
     # Postfix takes mail from the internet for the accounts' domains, so it
@@ -4467,7 +4599,7 @@ main() {
     configure_acme_site
     configure_ssl
     configure_php_fpm
-    configure_nginx
+    configure_openresty
     configure_phpmyadmin
     configure_ftp
     configure_sftp

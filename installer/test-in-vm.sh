@@ -271,26 +271,26 @@ step "Site PHP has the SQLite driver"
 as_root php8.4 -m 2>/dev/null | grep -qx pdo_sqlite ||
     die "pdo_sqlite is not loaded in PHP 8.4 (php8.4-sqlite3 missing)"
 
-# Nginx runs as its own user so the customer Apache (www-data) cannot reach the
-# panel, phpMyAdmin and webmail PHP-FPM sockets (group empirehost-nginx).
-step "Web front end is isolated (Nginx user, panel sockets out of Apache's reach)"
+# OpenResty runs as its own user so the customer Apache (www-data) cannot reach the
+# panel, phpMyAdmin and webmail PHP-FPM sockets (group empirehost-openresty).
+step "Web front end is isolated (OpenResty user, panel sockets out of Apache's reach)"
 as_root bash -c '
 set -e
-nginx_user=$(ps -o user= -C nginx | grep -v "^root" | sort -u | head -n1)
-[ "$nginx_user" = empirehost-nginx ] || { echo "Nginx workers run as ${nginx_user:-?}, not empirehost-nginx"; exit 1; }
+edge_user=$(ps -u empirehost-openresty -o user= 2>/dev/null | head -n1 | tr -d '[:space:]')
+[ "$edge_user" = empirehost-openresty ] || { echo "OpenResty workers run as ${edge_user:-?}, not empirehost-openresty"; exit 1; }
 apache_user=$(ps -o user= -C apache2 | grep -v "^root" | sort -u | head -n1)
 [ "$apache_user" = www-data ] || { echo "Apache runs as ${apache_user:-?}, not www-data"; exit 1; }
 for s in /run/php/empirehost.sock /run/php/empirehost-phpmyadmin.sock /run/php/empirehost-webmail.sock; do
     grp=$(stat -c %G "$s")
-    [ "$grp" = empirehost-nginx ] || { echo "$s group is $grp, not empirehost-nginx"; exit 1; }
+    [ "$grp" = empirehost-openresty ] || { echo "$s group is $grp, not empirehost-openresty"; exit 1; }
     if runuser -u www-data -- test -w "$s"; then echo "www-data can reach $s"; exit 1; fi
 done
-echo "    Nginx=empirehost-nginx, Apache=www-data; panel sockets group empirehost-nginx"
+echo "    OpenResty=empirehost-openresty, Apache=www-data; panel sockets group empirehost-openresty"
 ' || die "the web front end is not isolated as expected"
 
-# Nginx must be able to bind a website's extra IP before that address is back on
+# OpenResty must be able to bind a website's extra IP before that address is back on
 # an interface (after a reboot it can start before empirehostd re-adds the IPs).
-step "Nginx may bind website IPs before they are up (ip_nonlocal_bind)"
+step "OpenResty may bind website IPs before they are up (ip_nonlocal_bind)"
 as_root bash -c '
 set -e
 [ "$(sysctl -n net.ipv4.ip_nonlocal_bind)" = 1 ] || { echo "net.ipv4.ip_nonlocal_bind is $(sysctl -n net.ipv4.ip_nonlocal_bind), not 1"; exit 1; }
@@ -315,11 +315,11 @@ test -f /var/lib/empirehost/storage/logs/auth.log || { echo "panel auth.log is m
 sample="[2026-01-02 03:04:05] Failed panel login for \"admin\" from 203.0.113.7"
 fail2ban-regex "$sample" /etc/fail2ban/filter.d/empirehost-panel.conf | grep -qE "[1-9][0-9]* matched" \
     || { echo "the empirehost-panel filter did not match the panel log line"; exit 1; }
-# The WordPress jail reads the sign-ins every website logs (Nginx picks them
+# The WordPress jail reads the sign-ins every website logs (OpenResty picks them
 # out with $empirehost_wordpress_login); its filter counts a failed sign-in (200),
 # never a good one (302).
 test -f /var/log/empirehost/wordpress-login.log || { echo "wordpress-login.log is missing"; exit 1; }
-nginx -T 2>/dev/null | grep -q "empirehost_wordpress_login" || { echo "nginx has no \$empirehost_wordpress_login map"; exit 1; }
+openresty -T 2>/dev/null | grep -q "empirehost_wordpress_login" || { echo "openresty has no \$empirehost_wordpress_login map"; exit 1; }
 wp_log=$(mktemp)
 printf "%s\n" \
     "203.0.113.7 - - [01/Dec/2026:03:04:05 +0700] \"POST /wp-login.php HTTP/1.1\" 200 4521 \"-\" \"Mozilla/5.0\"" \
@@ -347,7 +347,7 @@ set -e
 command -v node >/dev/null || { echo "node is not installed"; exit 1; }
 major=$(node --version | sed -E "s/^v([0-9]+).*/\1/")
 [ "$major" = "22" ] || { echo "expected Node.js 22, got $(node --version)"; exit 1; }
-grep -q "map \$http_upgrade \$connection_upgrade" /etc/nginx/conf.d/empirehost-sites.conf \
+grep -q "map \$http_upgrade \$connection_upgrade" /etc/openresty/conf.d/empirehost-sites.conf \
     || { echo "the \$connection_upgrade map is missing from empirehost-sites.conf"; exit 1; }
 echo "    node $(node --version); connection_upgrade map present"
 ' || die "Node.js is not set up as expected"
@@ -404,7 +404,7 @@ echo "    nft installed; inet empirehost absent (firewall off)"
 # restarted systemd-networkd after an openssl update, and it dropped a route
 # that was not in its configuration and cut the server off. Give libssl and
 # libcrypto new inodes as an update does, and let needrestart restart what
-# still runs the old ones: nginx must restart, systemd-networkd must not.
+# still runs the old ones: openresty must restart, systemd-networkd must not.
 # Last, as it restarts most services.
 step "a library update restarts services but not the network"
 as_root bash -c '
@@ -415,7 +415,7 @@ if ! command -v needrestart >/dev/null; then
     exit 0
 fi
 network_pid=$(systemctl show -p MainPID --value systemd-networkd)
-nginx_pid=$(systemctl show -p MainPID --value nginx)
+openresty_pid=$(systemctl show -p MainPID --value openresty)
 for lib in /usr/lib/*-linux-gnu/libssl.so.3 /usr/lib/*-linux-gnu/libcrypto.so.3; do
     cp -p "$lib" "$lib.empirehost-test"
     mv -f "$lib.empirehost-test" "$lib"
@@ -424,11 +424,11 @@ out=$(needrestart -r a 2>&1) || { echo "$out"; exit 1; }
 printf "%s\n" "$out" | sed -n "/Service restarts being deferred/,/^\$/p" | grep -q "systemd-networkd.service" \
     || { echo "needrestart did not defer systemd-networkd:"; echo "$out"; exit 1; }
 [ "$(systemctl show -p MainPID --value systemd-networkd)" = "$network_pid" ] || { echo "systemd-networkd was restarted"; exit 1; }
-[ "$(systemctl show -p MainPID --value nginx)" != "$nginx_pid" ] || { echo "nginx was not restarted, so needrestart did nothing:"; echo "$out"; exit 1; }
-for service in nginx php8.4-fpm mariadb; do
+[ "$(systemctl show -p MainPID --value openresty)" != "$openresty_pid" ] || { echo "openresty was not restarted, so needrestart did nothing:"; echo "$out"; exit 1; }
+for service in openresty php8.4-fpm mariadb; do
     systemctl is-active --quiet "$service" || { echo "$service did not come back after the restart"; exit 1; }
 done
-echo "    nginx restarted; systemd-networkd deferred"
+echo "    openresty restarted; systemd-networkd deferred"
 ' || die "a library update would restart the network"
 
 passed=1

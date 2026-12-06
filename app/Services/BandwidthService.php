@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Bandwidth: what hosting accounts and their websites move, counted by the
- * agent from the logs of Nginx, Postfix and Pure-FTPd (usage.bandwidth).
+ * agent from the logs of OpenResty, Postfix and Pure-FTPd (usage.bandwidth).
  * Each count starts where the previous one stopped; the cursor is kept
  * with the counts it led to, in one transaction, so nothing is counted
  * twice or lost. Package limits are per calendar month.

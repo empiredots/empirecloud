@@ -129,7 +129,7 @@ func (m *Manager) ApplySNI(ctx context.Context, domains []string, certificates [
 		return err
 	}
 
-	if err := m.applyMailWebmailNginx(ctx, certificates); err != nil {
+	if err := m.applyMailWebmailOpenresty(ctx, certificates); err != nil {
 		return err
 	}
 

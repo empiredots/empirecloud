@@ -190,16 +190,16 @@ func sslSite(forceHTTPS bool) Site {
 	return site
 }
 
-func TestRenderedNginxVhostWithHTTPS(t *testing.T) {
+func TestRenderedOpenrestyVhostWithHTTPS(t *testing.T) {
 	env := newEnv(t)
 	env.writeCertificate("example.com", "example.com", "www.example.com")
 	env.mustApply(sslSite(false))
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 	live := env.cfg.LetsEncryptDir + "/live/example.com/"
-	plain, https, found := strings.Cut(nginx, "\n}\n\nserver {\n")
+	plain, https, found := strings.Cut(vhost, "\n}\n\nserver {\n")
 	if !found {
-		t.Fatalf("expected a second server:\n%s", nginx)
+		t.Fatalf("expected a second server:\n%s", vhost)
 	}
 
 	assertContains(t, "HTTPS server", https,
@@ -213,7 +213,7 @@ func TestRenderedNginxVhostWithHTTPS(t *testing.T) {
 		"root /home/budi/domains/example.com/public_html;",
 		"disable_symlinks if_not_owner;",
 		"client_max_body_size 256m;",
-		"include "+env.cfg.NginxDir+"/budi/suspended*.inc;",
+		"include "+env.cfg.OpenrestyDir+"/budi/suspended*.inc;",
 		"location ~ /\\.(?!well-known(?:/|$)) {\n        deny all;\n    }",
 		"try_files $uri @apache;",
 		// Apache over TLS, so it sees HTTPS as the visitor does.
@@ -233,25 +233,25 @@ func TestRenderedNginxVhostWithHTTPS(t *testing.T) {
 	// "listen 443", not "443": the temporary directory in the paths may hold those digits.
 	assertNotContains(t, "HTTP server", plain, "ssl", "listen 443", "return 301")
 
-	if strings.Count(nginx, "proxy_pass") != 4 || strings.Count(nginx, "{") != strings.Count(nginx, "}") {
-		t.Fatalf("unexpected nginx vhost structure:\n%s", nginx)
+	if strings.Count(vhost, "proxy_pass") != 4 || strings.Count(vhost, "{") != strings.Count(vhost, "}") {
+		t.Fatalf("unexpected openresty vhost structure:\n%s", vhost)
 	}
 
 	env.write(env.cfg.IPv6File, "00000000000000000000000000000001 01 80 10 80       lo\n")
 	env.mustApply(sslSite(false))
 
-	assertContains(t, "nginx vhost with IPv6", env.read(env.nginxVhost("budi", "example.com")),
+	assertContains(t, "openresty vhost with IPv6", env.read(env.openrestyVhost("budi", "example.com")),
 		"    listen 80;\n    listen [::]:80;\n    server_name",
 		"    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n    server_name")
 }
 
-func TestRenderedNginxVhostForcingHTTPS(t *testing.T) {
+func TestRenderedOpenrestyVhostForcingHTTPS(t *testing.T) {
 	env := newEnv(t)
 	env.writeCertificate("example.com", "example.com")
 	env.mustApply(sslSite(true))
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
-	plain, https, _ := strings.Cut(nginx, "\n}\n\nserver {\n")
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
+	plain, https, _ := strings.Cut(vhost, "\n}\n\nserver {\n")
 
 	assertContains(t, "HTTP server", plain,
 		"    listen 80;\n    server_name example.com www.example.com;\n",
@@ -263,8 +263,8 @@ func TestRenderedNginxVhostForcingHTTPS(t *testing.T) {
 
 	assertContains(t, "HTTPS server", https, "listen 443 ssl http2;", "proxy_pass https://empirehost_apache_tls;")
 
-	if strings.Count(nginx, "proxy_pass") != 2 {
-		t.Fatalf("only the HTTPS server proxies:\n%s", nginx)
+	if strings.Count(vhost, "proxy_pass") != 2 {
+		t.Fatalf("only the HTTPS server proxies:\n%s", vhost)
 	}
 }
 
@@ -299,7 +299,7 @@ func TestRenderedApacheVhostWithHTTPS(t *testing.T) {
 	)
 }
 
-func TestRenderedNginxVhostSendsVisitorsToOneName(t *testing.T) {
+func TestRenderedOpenrestyVhostSendsVisitorsToOneName(t *testing.T) {
 	for _, tc := range []struct {
 		mode      WWWMode
 		redirects string
@@ -314,9 +314,9 @@ func TestRenderedNginxVhostSendsVisitorsToOneName(t *testing.T) {
 		site.WWW = tc.mode
 		env.mustApply(site)
 
-		nginx := env.read(env.nginxVhost("budi", "example.com"))
-		if strings.Count(nginx, tc.redirects) != 2 {
-			t.Fatalf("%s: want the redirect in the HTTP and the HTTPS server:\n%s", tc.mode, nginx)
+		vhost := env.read(env.openrestyVhost("budi", "example.com"))
+		if strings.Count(vhost, tc.redirects) != 2 {
+			t.Fatalf("%s: want the redirect in the HTTP and the HTTPS server:\n%s", tc.mode, vhost)
 		}
 	}
 
@@ -326,8 +326,8 @@ func TestRenderedNginxVhostSendsVisitorsToOneName(t *testing.T) {
 		site.WWW = mode
 		env.mustApply(site)
 
-		if nginx := env.read(env.nginxVhost("budi", "example.com")); strings.Contains(nginx, "if ($host") {
-			t.Fatalf("mode %q redirects:\n%s", mode, nginx)
+		if vhost := env.read(env.openrestyVhost("budi", "example.com")); strings.Contains(vhost, "if ($host") {
+			t.Fatalf("mode %q redirects:\n%s", mode, vhost)
 		}
 	}
 
@@ -338,16 +338,16 @@ func TestRenderedNginxVhostSendsVisitorsToOneName(t *testing.T) {
 	}
 }
 
-func TestRenderedNginxVhostServesACMEChallenges(t *testing.T) {
+func TestRenderedOpenrestyVhostServesACMEChallenges(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
 
-	nginx := env.read(env.nginxVhost("budi", "example.com"))
+	vhost := env.read(env.openrestyVhost("budi", "example.com"))
 
-	assertContains(t, "nginx vhost", nginx,
+	assertContains(t, "openresty vhost", vhost,
 		"location ^~ /.well-known/acme-challenge/ {\n        root "+env.cfg.AcmeDir+";\n        default_type text/plain;\n        try_files $uri =404;\n    }")
 
-	if !env.manager.servesChallenges([]byte(nginx)) {
+	if !env.manager.servesChallenges([]byte(vhost)) {
 		t.Fatal("servesChallenges does not recognize the rendered vhost")
 	}
 }
@@ -364,7 +364,7 @@ func TestApplyDomainWithHTTPSNeedsACertificate(t *testing.T) {
 	}
 
 	env.assertCalls()
-	env.assertMissing(env.nginxVhost("budi", "example.com"), env.poolFile("budi", "8.4"))
+	env.assertMissing(env.openrestyVhost("budi", "example.com"), env.poolFile("budi", "8.4"))
 
 	if len(env.sites) != 0 {
 		t.Fatalf("folders were prepared: %+v", env.sites)
@@ -522,7 +522,7 @@ func TestIssueCertificateNeedsAUsableVhostOfTheAccount(t *testing.T) {
 	}
 
 	// A vhost from before vhosts served Let's Encrypt challenges.
-	env.write(env.nginxVhost("budi", "budi.id"), "server {\n    listen 80;\n    server_name budi.id www.budi.id;\n}\n")
+	env.write(env.openrestyVhost("budi", "budi.id"), "server {\n    listen 80;\n    server_name budi.id www.budi.id;\n}\n")
 
 	if _, err := env.issue("budi", "budi.id"); !errors.Is(err, ErrVhostOutdated) {
 		t.Fatalf("old vhost: got %v, want ErrVhostOutdated", err)
@@ -560,7 +560,7 @@ func TestIssueCertificateReloadsAVhostAlreadyServingHTTPS(t *testing.T) {
 		t.Fatalf("issue failed: %v", err)
 	}
 
-	env.assertCalls(certonlyCall("example.com", "www.example.com"), "nginx -t", "systemctl reload nginx")
+	env.assertCalls(certonlyCall("example.com", "www.example.com"), "openresty -t", "systemctl reload openresty")
 }
 
 func TestIssueCertificateReportsCertbotFailures(t *testing.T) {
@@ -764,7 +764,7 @@ func TestRemoveAccountDeletesItsCertificatesAlsoOnARetry(t *testing.T) {
 		t.Fatalf("first attempt: got %v, want ErrCertbotBusy", err)
 	}
 
-	env.assertMissing(env.nginxVhost("budi", "example.com"), env.nginxVhost("budi", "budi.id"))
+	env.assertMissing(env.openrestyVhost("budi", "example.com"), env.openrestyVhost("budi", "budi.id"))
 
 	env.runner.certbot = env.fakeCertbot
 	env.runner.reset()
@@ -775,7 +775,7 @@ func TestRemoveAccountDeletesItsCertificatesAlsoOnARetry(t *testing.T) {
 
 	env.assertCalls(append(append([]string{"systemctl disable --now empirehost-php84@budi.service"}, reloadBoth...),
 		deleteCall("budi.id"), deleteCall("example.com"))...)
-	env.assertMissing(filepath.Join(env.cfg.NginxDir, "budi"), filepath.Join(env.cfg.ApacheDir, "budi"))
+	env.assertMissing(filepath.Join(env.cfg.OpenrestyDir, "budi"), filepath.Join(env.cfg.ApacheDir, "budi"))
 
 	if env.manager.HasCertificate("example.com") || env.manager.HasCertificate("budi.id") || !env.manager.HasCertificate("sari.id") {
 		t.Fatal("the wrong certificates were deleted")
@@ -785,14 +785,14 @@ func TestRemoveAccountDeletesItsCertificatesAlsoOnARetry(t *testing.T) {
 func TestRemoveAccountKeepsTheDomainListWhenRejected(t *testing.T) {
 	env := newEnv(t)
 	env.mustApply(budiSite)
-	env.runner.fail = []string{"nginx -t"}
+	env.runner.fail = []string{"openresty -t"}
 
 	if err := env.manager.RemoveAccount(context.Background(), "budi"); !errors.Is(err, ErrConfigRejected) {
 		t.Fatalf("got %v, want ErrConfigRejected", err)
 	}
 
 	// The rollback takes the list back with the vhosts.
-	env.read(env.nginxVhost("budi", "example.com"))
+	env.read(env.openrestyVhost("budi", "example.com"))
 	env.assertMissing(env.manager.removedDomainsFile("budi"))
 }
 

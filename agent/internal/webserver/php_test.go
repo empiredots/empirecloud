@@ -132,9 +132,9 @@ func TestEveryWebsiteHasAPoolWithItsOwnSettings(t *testing.T) {
 	assertContains(t, "blog pool", blogPool, "[budi.id]\n", "php_value[memory_limit] = 256M\n", "php_flag[display_errors] = off\n")
 	assertNotContains(t, "blog pool", blogPool, "512M", "date.timezone")
 
-	// Nginx lets the larger POSTs through; the other website keeps 256 MB.
-	assertContains(t, "shop vhost", env.read(env.nginxVhost("budi", "example.com")), "client_max_body_size 600m;")
-	assertContains(t, "blog vhost", env.read(env.nginxVhost("budi", "budi.id")), "client_max_body_size 256m;")
+	// OpenResty lets the larger POSTs through; the other website keeps 256 MB.
+	assertContains(t, "shop vhost", env.read(env.openrestyVhost("budi", "example.com")), "client_max_body_size 600m;")
+	assertContains(t, "blog vhost", env.read(env.openrestyVhost("budi", "budi.id")), "client_max_body_size 256m;")
 
 	// One master runs both pools.
 	if pool := env.read(env.poolFile("budi", "8.4")); strings.Count(pool, "[") != 1 {

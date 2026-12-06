@@ -19,11 +19,11 @@ import (
 	"sync"
 	"time"
 
+	"empirehost/agent/internal/edge"
 	"empirehost/agent/internal/runner"
 )
 
 const (
-	nginxProgram     = "/usr/sbin/nginx"
 	systemctlProgram = "/usr/bin/systemctl"
 
 	// DefaultPort is the panel's port until another is chosen.
@@ -48,16 +48,16 @@ var (
 	ErrNoTrial = errors.New("no port is being tried")
 	// ErrTrialExpired means the trial ended before it was confirmed.
 	ErrTrialExpired = errors.New("the trial of the port ended")
-	// ErrConfigRejected means Nginx refused the trial's configuration.
-	ErrConfigRejected = errors.New("nginx rejected the configuration")
+	// ErrConfigRejected means OpenResty refused the trial's configuration.
+	ErrConfigRejected = errors.New("openresty rejected the configuration")
 )
 
 // listenPattern finds the panel's listen directives, IPv4 and IPv6.
 var listenPattern = regexp.MustCompile(`(?m)^(\s*listen\s+(?:\[::\]:)?)(\d+)(\s)`)
 
-// Config holds where the panel's Nginx site and the trial live.
+// Config holds where the panel's OpenResty site and the trial live.
 type Config struct {
-	// SiteFile is the panel's Nginx site, rendered by setup.sh.
+	// SiteFile is the panel's OpenResty site, rendered by setup.sh.
 	SiteFile string
 	// TrialFile is the extra site serving the panel on the port tried.
 	TrialFile string
@@ -80,8 +80,8 @@ type Config struct {
 // DefaultConfig returns the locations and operations used on a server.
 func DefaultConfig() Config {
 	return Config{
-		SiteFile:  "/etc/nginx/sites-available/empirehost.conf",
-		TrialFile: "/etc/nginx/sites-enabled/empirehost-panel-trial.conf",
+		SiteFile:  "/etc/openresty/sites-available/empirehost.conf",
+		TrialFile: "/etc/openresty/sites-enabled/empirehost-panel-trial.conf",
 		PortFile:  "/etc/empirehost/panel-port",
 		StateFile: "/var/lib/empirehost/panel-port-trial.json",
 		Window:    5 * time.Minute,
@@ -111,7 +111,7 @@ func New(cfg Config) *Manager {
 
 // Reserved reports whether port may not become the panel's: below 1024,
 // or used by another service of the server (MariaDB, Redis, Apache behind
-// Nginx on 8080 and 8444, PowerDNS's API, OpenDKIM, Rspamd, FTP's passive
+// OpenResty on 8080 and 8444, PowerDNS's API, OpenDKIM, Rspamd, FTP's passive
 // ports, and the accounts' Node.js apps).
 func Reserved(port int) bool {
 	switch {
@@ -208,16 +208,17 @@ func (m *Manager) Open(ctx context.Context, port int) (Trial, error) {
 		return Trial{}, fmt.Errorf("write %s: %w", m.cfg.TrialFile, err)
 	}
 
-	if _, err := m.cfg.Run(ctx, nginxProgram, "-t"); err != nil {
+	test := edge.TestCommand()
+	if _, err := m.cfg.Run(ctx, test[0], test[1:]...); err != nil {
 		_ = os.Remove(m.cfg.TrialFile)
 
 		return Trial{}, fmt.Errorf("%w: %v", ErrConfigRejected, err)
 	}
 
-	if _, err := m.cfg.Run(ctx, systemctlProgram, "reload", "nginx"); err != nil {
+	if _, err := m.cfg.Run(ctx, systemctlProgram, "reload", "openresty"); err != nil {
 		_ = os.Remove(m.cfg.TrialFile)
 
-		return Trial{}, fmt.Errorf("reload nginx: %w", err)
+		return Trial{}, fmt.Errorf("reload openresty: %w", err)
 	}
 
 	trial := Trial{Port: port, Previous: current, ExpiresAt: m.now().Add(m.cfg.Window).UTC()}
@@ -335,8 +336,8 @@ func (m *Manager) close(ctx context.Context) error {
 		return err
 	}
 
-	if _, err := m.cfg.Run(ctx, systemctlProgram, "reload", "nginx"); err != nil {
-		return fmt.Errorf("reload nginx: %w", err)
+	if _, err := m.cfg.Run(ctx, systemctlProgram, "reload", "openresty"); err != nil {
+		return fmt.Errorf("reload openresty: %w", err)
 	}
 
 	return removeIfExists(m.cfg.StateFile)
