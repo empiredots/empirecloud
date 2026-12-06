@@ -52,7 +52,8 @@ return [
     | Webmail
     |--------------------------------------------------------------------------
     |
-    | Where Roundcube is (https://<hostname>/webmail/) and the key its
+    | Optional legacy webmail URL on the panel hostname (unused on new installs;
+    | webmail is https://webmail.<zone>/). The key its
     | sign-on tickets are sealed with (32 bytes, base64), both written by the
     | installer; Roundcube has the same key. Without them the Email page does
     | not offer webmail. A session opened from the panel lasts

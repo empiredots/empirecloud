@@ -4,10 +4,10 @@
  * Single sign-on from empirehost into Roundcube.
  *
  * The panel opens a webmail session for a mailbox and posts a ticket to
- * /webmail/?_task=login as _empirehost_ticket: the address, the session's token,
+ * /?_task=login as _empirehost_ticket: the address, the session's token,
  * an expiry a minute away and a binding value, sealed with the key in
  * /etc/empirehost-webmail/sso.key (the panel's WEBMAIL_SSO_KEY). The panel also
- * set the binding value as a cookie for /webmail/ in the same browser, so a
+ * set the binding value as a cookie for / in the same browser, so a
  * ticket only works in the browser that asked for it. This plugin signs in
  * with the address and the token, which Dovecot accepts in place of the
  * mailbox's password from this server only, until the session expires.
@@ -65,7 +65,7 @@ class empirehost_sso extends rcube_plugin
         // The binding works once.
         setcookie(self::BINDING_COOKIE, '', [
             'expires' => 1,
-            'path' => '/webmail/',
+            'path' => '/',
             'secure' => true,
             'httponly' => true,
             'samesite' => 'Strict',

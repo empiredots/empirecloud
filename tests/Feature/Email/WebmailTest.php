@@ -59,7 +59,7 @@ class WebmailTest extends TestCase
         $response = $this->actingAs($this->account)
             ->postJson(route('email.webmail', $this->mailbox))
             ->assertOk()
-            ->assertJsonPath('url', 'https://webmail.example.com/webmail/?_task=login')
+            ->assertJsonPath('url', 'https://webmail.example.com/?_task=login')
             ->assertJsonPath('use_binding_field', true)
             ->assertHeader('Cache-Control', 'no-store, private');
 
@@ -217,7 +217,7 @@ class WebmailTest extends TestCase
             ->get(route('email.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('webmail.available', true)
-                ->where('webmail.url_pattern', 'https://webmail.{domain}/webmail/')
+                ->where('webmail.url_pattern', 'https://webmail.{domain}/')
                 ->where('webmail.session_hours', 12));
 
         config(['hosting.webmail.sso_key' => null]);

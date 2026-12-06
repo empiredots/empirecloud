@@ -115,7 +115,7 @@ type Config struct {
 	// OpenrestyMailDir holds one OpenResty server block per mail.<domain> with a
 	// certificate (ApplySNI). Empty skips webmail vhosts.
 	OpenrestyMailDir string
-	// InstallDir is the release root OpenResty serves /webmail/ from (/current).
+	// InstallDir is the release root whose webmail/ folder Roundcube is served from.
 	InstallDir string
 	// LogDir is where per-name webmail access and error logs go.
 	LogDir string

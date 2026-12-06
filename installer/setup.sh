@@ -1559,6 +1559,73 @@ sync_panel_ssl_permissions() {
     fi
 }
 
+# Panel, phpMyAdmin and webmail pools listen on these sockets; only OpenResty
+# (empirehost-openresty) may connect. FPM should set listen.owner, but re-apply
+# after every restart in case the pool started before the user existed.
+sync_empirehost_php_fpm_sockets() {
+    id -u empirehost-openresty >/dev/null 2>&1 || return 0
+
+    install -d -m 0755 -o root -g root /run/php
+
+    local sock
+    for sock in /run/php/empirehost.sock /run/php/empirehost-phpmyadmin.sock /run/php/empirehost-webmail.sock; do
+        [[ -e "$sock" ]] || continue
+        chown empirehost-openresty:empirehost-openresty "$sock"
+        chmod 0660 "$sock"
+    done
+}
+
+openresty_worker_user() {
+    ps -eo user=,args= 2>/dev/null | awk '
+        ($0 ~ /(openresty|nginx): worker/) && $0 !~ /grep/ { print $1; exit }
+    ' | tr -d '[:space:]'
+}
+
+# The "user" directive is main-context only; openresty.org packages sometimes
+# keep user www-data in an included file or omit the line entirely.
+ensure_openresty_worker_user() {
+    resolve_openresty_main_conf
+
+    local file
+    for file in "$OPENRESTY_MAIN_CONF" /etc/openresty/nginx.conf; do
+        [[ -f "$file" ]] || continue
+        if grep -Eqs '^[[:space:]]*user[[:space:]]+' "$file"; then
+            grep -Eqs '^[[:space:]]*user[[:space:]]+empirehost-openresty;' "$file" && continue
+            sed -i -E 's/^[[:space:]]*user[[:space:]]+[^;]+;/user empirehost-openresty;/' "$file"
+            info "OpenResty worker user set to empirehost-openresty in $file"
+        fi
+    done
+
+    if ! grep -Eqs '^[[:space:]]*user[[:space:]]+empirehost-openresty;' "$OPENRESTY_MAIN_CONF" 2>/dev/null; then
+        sed -i '1i user empirehost-openresty;' "$OPENRESTY_MAIN_CONF"
+        info "OpenResty worker user added to $OPENRESTY_MAIN_CONF"
+    fi
+}
+
+assert_empirehost_panel_fastcgi_ready() {
+    local user attempt
+
+    ensure_openresty_worker_user
+    user="$(openresty_worker_user)"
+    if [[ "$user" != empirehost-openresty ]]; then
+        restart_openresty
+        user="$(openresty_worker_user)"
+    fi
+    [[ "$user" == empirehost-openresty ]] ||
+        die "OpenResty workers run as ${user:-unknown}, not empirehost-openresty (panel returns 502). Set user empirehost-openresty; in $OPENRESTY_MAIN_CONF, then: systemctl restart openresty"
+
+    for attempt in $(seq 1 20); do
+        [[ -S /run/php/empirehost.sock ]] && break
+        sleep 0.5
+    done
+    [[ -S /run/php/empirehost.sock ]] ||
+        die "PHP-FPM panel socket missing (systemctl restart php$PHP_VERSION-fpm; journalctl -u php$PHP_VERSION-fpm -n 50)"
+
+    sync_empirehost_php_fpm_sockets
+    runuser -u empirehost-openresty -- test -w /run/php/empirehost.sock ||
+        die "empirehost-openresty cannot access /run/php/empirehost.sock (ls -la /run/php/empirehost.sock; systemctl restart php$PHP_VERSION-fpm openresty)"
+}
+
 apply_openresty_config() {
     quietly openresty -t
     if systemctl is-active --quiet openresty; then
@@ -1577,6 +1644,7 @@ openresty_service_die() {
 # Reload cannot open new listen sockets or apply a changed "user" directive; use
 # this when the panel port must be bound.
 restart_openresty() {
+    ensure_openresty_worker_user
     quietly openresty -t
     if systemctl restart openresty >>"$INSTALL_LOG" 2>&1; then
         return 0
@@ -1623,6 +1691,7 @@ require_panel_listener() {
     ensure_openresty_layout
     sync_panel_ssl_permissions
     restart_openresty
+    assert_empirehost_panel_fastcgi_ready
     if ! openresty_loaded_panel_listen; then
         die "OpenResty is not loading EmpireHost site configs (expected listen $PANEL_PORT in: openresty -T). Ensure $(openresty_http_conf_file) contains: include /etc/openresty/conf.d/*.conf;"
     fi
@@ -2197,8 +2266,6 @@ add_phpmyadmin_env() {
 # Where webmail is, and the key the panel seals its sign-on tickets with
 # (configure_webmail gives Roundcube the same key).
 add_webmail_env() {
-    add_env_value WEBMAIL_URL "https://$server_hostname/webmail/"
-
     if [[ -z "$(env_value WEBMAIL_SSO_KEY)" ]]; then
         local key
         key="$(openssl rand -base64 32)"
@@ -2228,7 +2295,6 @@ write_env() {
         follow_env_value APP_URL "https://$old_host:$previous_panel_port" "https://$server_hostname:$PANEL_PORT"
         if [[ "$old_host" != "$server_hostname" ]]; then
             follow_env_value PHPMYADMIN_URL "https://$old_host/phpmyadmin/" "https://$server_hostname/phpmyadmin/"
-            follow_env_value WEBMAIL_URL "https://$old_host/webmail/" "https://$server_hostname/webmail/"
             follow_env_value MAIL_FROM_ADDRESS "empirehost@$old_host" "empirehost@$server_hostname"
         fi
         return
@@ -2842,6 +2908,7 @@ configure_php_fpm() {
 
     quietly "php-fpm$PHP_VERSION" -t
     systemctl restart "php$PHP_VERSION-fpm"
+    sync_empirehost_php_fpm_sockets
     info "Pools \"empirehost\", \"empirehost-phpmyadmin\", and \"empirehost-webmail\" active (exec disabled)"
 }
 
@@ -2854,7 +2921,7 @@ configure_openresty() {
     # (www-data) cannot reach the panel/phpMyAdmin/webmail sockets, which are
     # owned by empirehost-openresty. The "user" directive is main context, so it lives in
     # user is main context; first switch to empirehost-openresty needs a restart, not reload.
-    sed -i -E 's/^[[:space:]]*user[[:space:]]+[^;]+;/user empirehost-openresty;/' "$OPENRESTY_MAIN_CONF"
+    ensure_openresty_worker_user
     ensure_openresty_runtime_dirs
 
     local site=/etc/openresty/sites-available/empirehost.conf
@@ -3867,13 +3934,13 @@ CONF
     info "Hosting account mail active: SMTP 25, submission 587/465, IMAP 993, POP3 995"
 }
 
-# Webmail at https://<hostname>/webmail/: Roundcube from the release's
-# roundcube/ folder (served by configure_phpmyadmin's site), its own
+# Webmail at https://webmail.<domain>/ (OpenResty vhosts from empirehostd when
+# mail TLS is issued): Roundcube from the release's roundcube/ folder, its own
 # database and MariaDB user, and its configuration and keys in
 # $WEBMAIL_CONFIG_DIR, readable by empirehost-webmail only. The panel may read
 # and delete Roundcube's users, to clear what it kept of a deleted mailbox.
 configure_webmail() {
-    step "Configuring webmail (https://$server_hostname/webmail/)"
+    step "Configuring webmail (https://webmail.<domain>/)"
 
     local sso_key password
     sso_key="$(env_value WEBMAIL_SSO_KEY)"
@@ -3925,7 +3992,7 @@ SQL
     ln -sfn "$mail_site" /etc/openresty/sites-enabled/empirehost-mail.conf
 
     systemctl reload "php$PHP_VERSION-fpm"
-    info "Webmail ready at https://webmail.<domain>/webmail/ and from Email in the panel (automatic login), or with a password on the server hostname"
+    info "Webmail ready at https://webmail.<domain>/ (from Email in the panel or password login once the domain's mail TLS is active)"
 }
 
 configure_web() {
@@ -4629,6 +4696,7 @@ verify_install() {
     [[ -f "$PANEL_PORT_FILE" ]] && PANEL_PORT="$(head -n 1 "$PANEL_PORT_FILE")"
 
     require_panel_listener
+    assert_empirehost_panel_fastcgi_ready
 
     local status attempt
     status=000
@@ -4638,7 +4706,7 @@ verify_install() {
         sleep 1
     done
     [[ "$status" == 200 || "$status" == 302 ]] ||
-        die "panel login page returned HTTP $status on 127.0.0.1:$PANEL_PORT (see: $LOG_DIR/panel-error.log, $DATA_DIR/storage/logs/, journalctl -u openresty php$PHP_VERSION-fpm; try: curl -vk --http1.1 https://127.0.0.1:$PANEL_PORT/login)"
+        die "panel login page returned HTTP $status on 127.0.0.1:$PANEL_PORT (502 usually means OpenResty workers are not empirehost-openresty or cannot reach /run/php/empirehost.sock — see: $LOG_DIR/panel-error.log, ls -la /run/php/empirehost.sock, ps aux | grep 'worker process', journalctl -u openresty php$PHP_VERSION-fpm)"
     info "Panel login page is reachable"
 
     local v
@@ -4803,15 +4871,9 @@ PYTHON
         die "phpMyAdmin is not behaving as expected (HTTP $status; see: $LOG_DIR/phpmyadmin-error.log and $PMA_DATA_DIR/log/)"
     info "phpMyAdmin active at https://$server_hostname/phpmyadmin/"
 
-    # Roundcube's login form, and its stylesheet through static.php.
-    local login_page
-    login_page="$(curl -sk --resolve "$server_hostname:443:127.0.0.1" "https://$server_hostname/webmail/" 2>/dev/null || true)"
-    [[ "$login_page" == *rcmloginuser* ]] ||
-        die "webmail is not behaving as expected (see: $LOG_DIR/phpmyadmin-error.log, $WEBMAIL_DATA_DIR/log/, and journalctl -t roundcube)"
-    status="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$server_hostname:443:127.0.0.1" \
-        "https://$server_hostname/webmail/static.php/skins/elastic/styles/styles.min.css" || true)"
-    [[ "$status" == 200 ]] || die "webmail UI could not be loaded (HTTP $status; see: $LOG_DIR/phpmyadmin-error.log)"
-    info "Webmail active at https://$server_hostname/webmail/"
+    [[ -S "/run/php/empirehost-webmail.sock" ]] ||
+        die "webmail PHP-FPM socket missing (see: journalctl -u php$PHP_VERSION-fpm)"
+    info "Webmail (Roundcube) active at https://webmail.<domain>/ for each mail domain with TLS"
 
     printf '%s\n' "$version" >"$CONFIG_DIR/installed"
 
@@ -4869,7 +4931,7 @@ summary() {
     printf '\n%s✔ EmpireHost %s installed%s\n\n' "$green" "$version" "$reset"
     info "Panel    : https://$server_hostname:$PANEL_PORT"
     info "phpMyAdmin: customers open it from Databases (https://$server_hostname/phpmyadmin/)"
-    info "Webmail  : https://$server_hostname/webmail/ (also from Email)"
+    info "Webmail  : https://webmail.<domain>/ (from Email when the domain has mail TLS)"
     info "Username : $admin_user"
 
     # Shown on the terminal only (file descriptor 3), never written to the log.

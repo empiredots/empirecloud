@@ -46,7 +46,7 @@ $config['identities_level'] = 1;
 $config['max_message_size'] = '45M';
 
 $config['use_https'] = true;
-$config['session_path'] = '/webmail/';
+$config['session_path'] = '/';
 $config['session_lifetime'] = 60;
 $config['ip_check'] = true;
 $config['login_rate_limit'] = 5;

@@ -30,7 +30,9 @@ func TestApplySNIWritesMailWebmailOpenresty(t *testing.T) {
 	conf := e.read(filepath.Join(e.cfg.OpenrestyMailDir, "webmail.example.com.conf"))
 	if !strings.Contains(conf, "server_name webmail.example.com;") ||
 		!strings.Contains(conf, "ssl_certificate "+certificate.CertificateFile+";") ||
+		!strings.Contains(conf, "root /usr/local/empirehost/current/webmail;") ||
 		!strings.Contains(conf, "fastcgi_pass unix:/run/php/empirehost-webmail.sock;") ||
+		strings.Contains(conf, "/webmail/") ||
 		strings.Contains(conf, "[::]:443") {
 		t.Fatalf("conf:\n%s", conf)
 	}

@@ -46,7 +46,7 @@ class WebmailController extends Controller
                 WebmailService::BINDING_COOKIE,
                 $session['binding'],
                 minutes: 2,
-                path: '/webmail/',
+                path: '/',
                 secure: true,
                 httpOnly: true,
                 sameSite: 'strict',

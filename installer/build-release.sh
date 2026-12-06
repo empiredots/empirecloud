@@ -199,7 +199,7 @@ for arch in $ARCHES; do
     rm -f "$stage/panel/public/hot"
 
     cp -R "$PMA" "$stage/phpmyadmin"
-    # OpenResty serves /webmail/ from webmail/, which is only Roundcube's
+    # OpenResty serves webmail.<domain>/ from webmail/, Roundcube's
     # public_html (index.php and static.php).
     cp -R "$RC" "$stage/roundcube"
     ln -s roundcube/public_html "$stage/webmail"
