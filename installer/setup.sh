@@ -1471,15 +1471,64 @@ purge_stock_debian_web_front_apt() {
     fi
 }
 
+# File that contains the http { } block for this OpenResty build (main conf or
+# a file it includes, such as /etc/openresty/nginx.conf on some packages).
+openresty_http_conf_file() {
+    resolve_openresty_main_conf
+    local candidate
+    for candidate in "$OPENRESTY_MAIN_CONF" /etc/openresty/nginx.conf /etc/openresty/openresty.conf; do
+        [[ -f "$candidate" ]] || continue
+        if grep -Eqs '^[[:space:]]*http[[:space:]]*\{' "$candidate"; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    printf '%s\n' "$OPENRESTY_MAIN_CONF"
+}
+
+openresty_http_conf_has_include() {
+    local pattern="$1" file
+    file="$(openresty_http_conf_file)"
+    grep -Eqs "$pattern" "$file"
+}
+
+# Wire /etc/openresty/conf.d (maps, upstreams) and sites-enabled (vhosts). The
+# openresty.org binary package often uses /usr/local/openresty/nginx/conf/nginx.conf
+# with only relative conf.d includes, so our files under /etc/openresty were never loaded.
+openresty_wire_etc_includes() {
+    local http_conf added=false
+    http_conf="$(openresty_http_conf_file)"
+
+    if ! openresty_http_conf_has_include 'include[[:space:]]+/etc/openresty/conf\.d/\*\.conf'; then
+        if [[ -f "$http_conf" ]] && grep -Eqs '^[[:space:]]*http[[:space:]]*\{' "$http_conf"; then
+            sed -i '/^[[:space:]]*http[[:space:]]*{/a\    include /etc/openresty/conf.d/*.conf;' "$http_conf"
+            added=true
+        else
+            die "OpenResty http context not found (checked $OPENRESTY_MAIN_CONF and /etc/openresty/nginx.conf); cannot load EmpireHost sites"
+        fi
+    fi
+
+    if [[ "$added" == true ]]; then
+        info "OpenResty: added include /etc/openresty/conf.d/*.conf to $http_conf"
+    fi
+}
+
+openresty_loaded_panel_listen() {
+    openresty -T 2>/dev/null | grep -qE "listen[[:space:]]+$PANEL_PORT([^0-9]|;)"
+}
+
 # Debian-style sites-enabled layout under /etc/openresty (not in the default
 # openresty.org main config template).
 ensure_openresty_layout() {
     resolve_openresty_main_conf
     mkdir -p /etc/openresty/conf.d /etc/openresty/sites-available /etc/openresty/sites-enabled /etc/openresty/snippets
-    local main="$OPENRESTY_MAIN_CONF"
-    if [[ -f "$main" ]] && ! grep -qs 'sites-enabled' "$main"; then
-        sed -i '/include \/etc\/openresty\/conf.d\/\*.conf;/a\    include /etc/openresty/sites-enabled/*;' "$main"
-    fi
+
+    cat >/etc/openresty/conf.d/00-empirehost-vhosts.conf <<'CONF'
+# Managed by empirehost setup.sh — panel, hostname, phpMyAdmin, and default sites.
+include /etc/openresty/sites-enabled/*;
+CONF
+
+    openresty_wire_etc_includes
 }
 
 # Writable state for OpenResty workers (the .deb package does not always create
@@ -1536,8 +1585,14 @@ restart_openresty() {
 }
 
 openresty_panel_port_die() {
-    local listeners nginx_err nginx_err_path=""
+    local listeners nginx_err nginx_err_path="" http_conf sites_loaded=""
     listeners="$(ss -ltnp 2>/dev/null | grep -E ':('"80|443|$PANEL_PORT"')([^0-9]|$)' || true)"
+    http_conf="$(openresty_http_conf_file)"
+    if openresty_loaded_panel_listen; then
+        sites_loaded="panel listen is in 'openresty -T' but the port is not bound yet"
+    else
+        sites_loaded="panel listen missing from 'openresty -T' — check $http_conf includes /etc/openresty/conf.d/*.conf and ls /etc/openresty/sites-enabled/"
+    fi
     for nginx_err in /var/log/nginx/error.log /usr/local/openresty/nginx/logs/error.log /var/log/openresty/error.log; do
         if [[ -s "$nginx_err" ]]; then
             nginx_err_path="$nginx_err"
@@ -1545,7 +1600,7 @@ openresty_panel_port_die() {
             break
         fi
     done
-    die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty -n 80, openresty -t, ls -la $CONFIG_DIR/ssl/, $LOG_DIR/panel-error.log). Current listeners: ${listeners:-none}.${nginx_err_path:+
+    die "OpenResty is not listening on panel port $PANEL_PORT ($sites_loaded). Current listeners: ${listeners:-none} (see: journalctl -u openresty -n 80, openresty -t, ls -la $CONFIG_DIR/ssl/, $LOG_DIR/panel-error.log).${nginx_err_path:+
 $nginx_err_path:
 $nginx_err}"
 }
@@ -1565,8 +1620,12 @@ wait_for_tcp_port() {
 }
 
 require_panel_listener() {
+    ensure_openresty_layout
     sync_panel_ssl_permissions
     restart_openresty
+    if ! openresty_loaded_panel_listen; then
+        die "OpenResty is not loading EmpireHost site configs (expected listen $PANEL_PORT in: openresty -T). Ensure $(openresty_http_conf_file) contains: include /etc/openresty/conf.d/*.conf;"
+    fi
     wait_for_tcp_port "$PANEL_PORT" || openresty_panel_port_die
 }
 
