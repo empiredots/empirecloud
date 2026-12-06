@@ -39,6 +39,7 @@ class ProcessController extends Controller
      */
     public function kill(Request $request): RedirectResponse
     {
+        /** @var array{pid: int, start: string, signal: string, user: string, command: string} $process */
         $process = $request->validate([
             'pid' => ['required', 'integer', 'min:2'],
             'start' => ['required', 'string', 'regex:/^\d{1,20}$/'],
