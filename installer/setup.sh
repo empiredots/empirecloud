@@ -327,7 +327,7 @@ parse_args() {
 on_error() {
     printf '\n%sInstallation stopped due to an error at line %s.%s\n' "$red" "$1" "$reset" >&2
     printf 'Log lengkap: %s\n' "$INSTALL_LOG" >&2
-    printf 'Fix the problem and run setup.sh again; completed steps will be skipped.\n' >&2
+    printf 'Fix the problem and run setup.sh again; safe steps are retried automatically.\n' >&2
 }
 
 cleanup() {
@@ -641,15 +641,20 @@ readonly CRON_SCOPE_SINCE="0.0.1"
 # builds (versions with a suffix, like 0.10.1-dev) have no order against
 # releases, so only an installed release is protected.
 guard_downgrade() {
-    local wanted="$1" installed
-    installed="$(head -n 1 "$INSTALL_DIR/current/VERSION" 2>/dev/null || true)"
+    local wanted="$1" installed=""
+
+    # Only treat a release as "installed" after verify_install wrote installed;
+    # failed runs may have current/ and PAM/cron lines but are not finished yet.
+    if [[ -f "$CONFIG_DIR/installed" && -L "$INSTALL_DIR/current" ]]; then
+        installed="$(head -n 1 "$INSTALL_DIR/current/VERSION" 2>/dev/null || true)"
+    fi
 
     # Refused even with --allow-downgrade: a empirehostd older than CRON_SCOPE_SINCE
     # does not understand "empirehostd cron-scope", and its setup.sh will not remove
     # the PAM line (it predates it), so every cron job would run an unknown
     # command. The admin removes the line first if the downgrade is deliberate.
     if grep -qsF 'empirehostd cron-scope' /etc/pam.d/cron && release_older_than "$wanted" "$CRON_SCOPE_SINCE"; then
-        die "version $wanted is older than $CRON_SCOPE_SINCE and does not support 'empirehostd cron-scope'. Remove the '# EmpireHost: cron jobs of hosting accounts' line and everything below it from /etc/pam.d/cron, then run setup.sh again"
+        die "installer blocked $wanted: /etc/pam.d/cron already has empirehostd cron-scope but this setup.sh is too old (update: git pull in your empirecloud clone, then rerun installer/setup.sh). This is not a real package downgrade."
     fi
 
     if ((allow_downgrade)) || [[ -z "$installed" || "$installed" == *-* || "$installed" == "$wanted" ]]; then
@@ -1039,7 +1044,7 @@ create_layout() {
 
     install -d -m 0755 -o root -g root "$INSTALL_DIR" "$INSTALL_DIR/releases"
     install -d -m 0750 -o root -g "$PANEL_USER" "$CONFIG_DIR"
-    install -d -m 0700 -o root -g root "$CONFIG_DIR/ssl"
+    install -d -m 0750 -o root -g empirehost-openresty "$CONFIG_DIR/ssl"
     install -d -m 0750 -o root -g adm "$LOG_DIR"
 
     # Directories that only hold other directories stay root-owned, so the
@@ -1377,7 +1382,7 @@ write_openresty_source() {
     fi
     install -d -m 0755 /usr/share/keyrings
     curl -fsSL --max-time 20 https://openresty.org/package/pubkey.gpg \
-        | gpg --dearmor -o /usr/share/keyrings/openresty.gpg
+        | gpg --dearmor --yes -o /usr/share/keyrings/openresty.gpg
     cat >/etc/apt/sources.list.d/openresty.list <<SOURCES
 # Written by EmpireHost setup.sh on every run: OpenResty official packages.
 deb [arch=$arch signed-by=/usr/share/keyrings/openresty.gpg] $repo $codename main
@@ -1489,6 +1494,49 @@ ensure_openresty_runtime_dirs() {
     if [[ -d /var/lib/nginx ]]; then
         chown -R empirehost-openresty:empirehost-openresty /var/lib/nginx
     fi
+}
+
+# Panel vhosts use {{CONFIG_DIR}}/ssl/panel.{crt,key}. Self-signed files must be
+# readable by OpenResty workers (empirehost-openresty); Let's Encrypt paths stay
+# root-only and are opened by the master during reload.
+sync_panel_ssl_permissions() {
+    local key="$CONFIG_DIR/ssl/panel.key" cert="$CONFIG_DIR/ssl/panel.crt"
+
+    install -d -m 0750 -o root -g empirehost-openresty "$CONFIG_DIR/ssl"
+
+    if [[ -f "$key" && -f "$cert" && ! -L "$key" && ! -L "$cert" ]]; then
+        chown root:empirehost-openresty "$key" "$cert"
+        chmod 0640 "$key" "$cert"
+    fi
+}
+
+apply_openresty_config() {
+    quietly openresty -t
+    if systemctl is-active --quiet openresty; then
+        quietly systemctl reload-or-restart openresty
+    else
+        quietly systemctl start openresty
+    fi
+}
+
+tcp_port_open() {
+    ss -ltnH "sport = :$1" 2>/dev/null | grep -q .
+}
+
+wait_for_tcp_port() {
+    local port="$1" attempt
+    for attempt in $(seq 1 20); do
+        tcp_port_open "$port" && return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+require_panel_listener() {
+    sync_panel_ssl_permissions
+    apply_openresty_config
+    wait_for_tcp_port "$PANEL_PORT" ||
+        die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty -n 80, openresty -t, ls -la $CONFIG_DIR/ssl/)"
 }
 
 # needrestart's rules for the network services. After apt updates a library,
@@ -2496,8 +2544,7 @@ configure_acme_site() {
     ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-hostname.conf
     rm -f /etc/openresty/sites-enabled/default
 
-    quietly openresty -t
-    systemctl reload openresty
+    apply_openresty_config
     info "http://$server_hostname redirects to the panel; also used for Let's Encrypt validation"
 }
 
@@ -2581,6 +2628,7 @@ configure_ssl() {
                 warn "could not delete old certificate $previous_hostname; remove with: certbot delete --cert-name $previous_hostname"
             fi
         fi
+        sync_panel_ssl_permissions
         return
     fi
 
@@ -2588,6 +2636,7 @@ configure_ssl() {
 
     if [[ -f "$cert" && -f "$key" && ! -L "$cert" ]]; then
         warn "using existing self-signed certificate"
+        sync_panel_ssl_permissions
         return
     fi
 
@@ -2600,7 +2649,7 @@ configure_ssl() {
 
     quietly openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
         -keyout "$key" -out "$cert" -subj "/CN=$server_hostname" -addext "subjectAltName=$san"
-    chmod 0600 "$key"
+    sync_panel_ssl_permissions
     warn "panel is using a temporary self-signed certificate; run setup.sh again after fixing the issue"
 }
 
@@ -2668,14 +2717,7 @@ configure_openresty() {
     } >/etc/sysctl.d/99-empirehost.conf
     sysctl -qp /etc/sysctl.d/99-empirehost.conf >/dev/null 2>&1 || true
 
-    quietly openresty -t
-    # A restart switches the workers to empirehost-openresty the first time; after that a
-    # reload is enough and keeps the panel serving during updates.
-    if pgrep -u empirehost-openresty >/dev/null 2>&1; then
-        systemctl reload openresty
-    else
-        systemctl restart openresty
-    fi
+    require_panel_listener
     printf '%s\n' "$PANEL_PORT" >"$PANEL_PORT_FILE"
     rm -f "$PANEL_PORT_TRIAL_STATE"
     info "Panel served on port $PANEL_PORT"
@@ -2713,8 +2755,7 @@ configure_phpmyadmin() {
 
     ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-phpmyadmin.conf
 
-    quietly openresty -t
-    systemctl reload openresty
+    apply_openresty_config
     info "phpMyAdmin ready; customers open it from Databases in the panel (automatic login)"
 }
 
@@ -3833,11 +3874,10 @@ CONF
     ln -sfn "$site" /etc/openresty/sites-enabled/empirehost-default.conf
 
     quietly apache2ctl configtest
-    quietly openresty -t
     quietly systemctl enable apache2
     # Starts Apache on a fresh install; applies config changes on a re-run.
     quietly systemctl reload-or-restart apache2
-    quietly systemctl reload openresty
+    require_panel_listener
     info "Apache listens only on 127.0.0.1:8080 and 8444 (TLS), behind OpenResty"
 }
 
@@ -4413,11 +4453,9 @@ verify_install() {
 
     [[ -f "$PANEL_PORT_FILE" ]] && PANEL_PORT="$(head -n 1 "$PANEL_PORT_FILE")"
 
-    local status listeners attempt
-    listeners="$(ss -ltnpH "sport = :$PANEL_PORT" 2>/dev/null || true)"
-    [[ -n "$listeners" ]] ||
-        die "OpenResty is not listening on panel port $PANEL_PORT (see: journalctl -u openresty and openresty -t)"
+    require_panel_listener
 
+    local status attempt
     status=000
     for attempt in $(seq 1 30); do
         status="$(probe_panel_login)"
