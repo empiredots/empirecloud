@@ -118,7 +118,7 @@ func TestStartRejectsForeignURL(t *testing.T) {
 	bad := []string{
 		"http://github.com/empiredots/empirecloud/releases/download/v0.9.0/setup.sh",                                       // not https
 		"https://evil.com/empiredots/empirecloud/releases/download/v0.9.0/setup.sh",                                        // wrong host
-		"https://github.com/someone/else/releases/download/v0.9.0/setup.sh",                                         // wrong repo path
+		"https://github.com/someone/else/releases/download/v0.9.0/setup.sh",                                                // wrong repo path
 		"https://github.com/empiredots/empirecloud/releases/download/v0.9.0/evil.sh",                                       // not setup.sh
 		"https://github.com/empiredots/empirecloud/archive/setup.sh",                                                       // wrong path prefix
 		"https://github.com/empiredots/empirecloud/releases/download/../../../attacker/evil/releases/download/v1/setup.sh", // path traversal

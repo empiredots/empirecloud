@@ -40,10 +40,10 @@ type SystemBackupSources map[string]string
 // they must come back on a restore rather than be generated anew.
 func DefaultSystemBackupSources() SystemBackupSources {
 	return SystemBackupSources{
-		"etc-empirehost":     "/etc/empirehost",
-		"opendkim-keys": "/etc/opendkim/keys",
-		"rspamd-dkim":   "/var/lib/rspamd/dkim",
-		"storage":       "/var/lib/empirehost/storage/app",
+		"etc-empirehost": "/etc/empirehost",
+		"opendkim-keys":  "/etc/opendkim/keys",
+		"rspamd-dkim":    "/var/lib/rspamd/dkim",
+		"storage":        "/var/lib/empirehost/storage/app",
 	}
 }
 

@@ -109,7 +109,7 @@ func newServerBackupEnv(t *testing.T) *serverBackupEnv {
 		"imap/budi.test/info/cur/1":               "Subject: hi\n",
 		"backups/budi-old.tar.gz":                 "own backup",
 		"tmp/session":                             "temporary",
-		".empirehost-backup/manifest.json":             `{"forged":true}`,
+		".empirehost-backup/manifest.json":        `{"forged":true}`,
 	} {
 		writeHomeFile(t, filepath.Join(env.home, path), content)
 	}

@@ -18,8 +18,8 @@ var nginxMailTemplateFile embed.FS
 var nginxMailTemplate = template.Must(template.ParseFS(nginxMailTemplateFile, "templates/nginx-mail-webmail.conf.tmpl"))
 
 const (
-	nginxProgram      = "/usr/sbin/nginx"
-	systemctlProgram  = "/usr/bin/systemctl"
+	nginxProgram     = "/usr/sbin/nginx"
+	systemctlProgram = "/usr/bin/systemctl"
 )
 
 type nginxMailData struct {

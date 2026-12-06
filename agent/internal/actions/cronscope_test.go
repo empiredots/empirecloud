@@ -14,9 +14,9 @@ func cronScopeEnv(env map[string]string, attachErr error) (cronScope, *[]string,
 
 	errs := &strings.Builder{}
 	accounts := map[string]sysuser.User{
-		"budi":  {Name: "budi", UID: 1001, Home: "/home/budi", Comment: accountMarker + ",Budi"},
+		"budi":       {Name: "budi", UID: 1001, Home: "/home/budi", Comment: accountMarker + ",Budi"},
 		"empirehost": {Name: "empirehost", UID: 998, Home: "/var/lib/empirehost", Comment: "EmpireHost panel"},
-		"root":  {Name: "root", UID: 0, Home: "/root"},
+		"root":       {Name: "root", UID: 0, Home: "/root"},
 	}
 
 	return cronScope{

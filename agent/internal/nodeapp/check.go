@@ -26,10 +26,10 @@ func (m *Manager) Check(app App) (drift.Report, error) {
 // nodeEnvPublicKeys are the variables EmpireHost itself sets, which are safe to show
 // in a drift diff; every other line is an account-supplied value and is hidden.
 var nodeEnvPublicKeys = map[string]bool{
-	"NODE_ENV":          true,
-	"NITRO_UNIX_SOCKET": true,
+	"NODE_ENV":               true,
+	"NITRO_UNIX_SOCKET":      true,
 	"EMPIREHOST_NODE_SOCKET": true,
-	"PORT":              true,
+	"PORT":                   true,
 }
 
 // maskNodeEnv hides the value of every account-supplied environment variable so

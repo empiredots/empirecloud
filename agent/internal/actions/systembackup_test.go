@@ -50,10 +50,10 @@ func newSystemBackupEnv(t *testing.T) *systemBackupEnv {
 	env.transfers = files.Transfers{Dir: t.TempDir(), PanelUID: os.Getuid()}
 
 	for path, content := range map[string]string{
-		"etc/panel.env":                  "APP_KEY=base64:secret\n",
-		"etc/ssl/panel.key":              "private key",
+		"etc/panel.env":                       "APP_KEY=base64:secret\n",
+		"etc/ssl/panel.key":                   "private key",
 		"dkim/example.com/empirehost.private": "dkim key",
-		"storage/tickets/1/a.png":        "png",
+		"storage/tickets/1/a.png":             "png",
 	} {
 		writeHomeFile(t, filepath.Join(env.sources, path), content)
 	}
@@ -68,10 +68,10 @@ func newSystemBackupEnv(t *testing.T) *systemBackupEnv {
 			SystemDir:     env.dir,
 			PanelDatabase: "empirehost",
 			SystemSources: SystemBackupSources{
-				"etc-empirehost":     filepath.Join(env.sources, "etc"),
-				"opendkim-keys": filepath.Join(env.sources, "dkim"),
-				"storage":       filepath.Join(env.sources, "storage"),
-				"missing":       filepath.Join(env.sources, "missing"),
+				"etc-empirehost": filepath.Join(env.sources, "etc"),
+				"opendkim-keys":  filepath.Join(env.sources, "dkim"),
+				"storage":        filepath.Join(env.sources, "storage"),
+				"missing":        filepath.Join(env.sources, "missing"),
 			},
 		},
 		dumper:    env.dump,
@@ -165,12 +165,12 @@ func TestABackupOfThePanelHoldsItsDatabaseConfigurationKeysAndUploadsForRootAlon
 	entries := readTarGz(t, path)
 
 	for entry, want := range map[string]string{
-		"empirehost-system/manifest.json":                           `{"format":1}`,
-		"empirehost-system/panel.sql":                               "-- dump of the panel\n",
+		"empirehost-system/manifest.json":                                `{"format":1}`,
+		"empirehost-system/panel.sql":                                    "-- dump of the panel\n",
 		"empirehost-system/etc-empirehost/panel.env":                     "APP_KEY=base64:secret\n",
 		"empirehost-system/etc-empirehost/ssl/panel.key":                 "private key",
 		"empirehost-system/opendkim-keys/example.com/empirehost.private": "dkim key",
-		"empirehost-system/storage/tickets/1/a.png":                 "png",
+		"empirehost-system/storage/tickets/1/a.png":                      "png",
 	} {
 		if header, ok := entries[entry]; !ok || header.PAXRecords["content"] != want {
 			t.Errorf("%s = %v", entry, header)

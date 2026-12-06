@@ -62,7 +62,7 @@ func TestParsePasswdRejectsMalformedEntries(t *testing.T) {
 func TestParseGroup(t *testing.T) {
 	tests := map[string]Group{
 		"empirehost-access:x:998:www-data,budi\n": {Name: "empirehost-access", GID: 998, Members: []string{"www-data", "budi"}},
-		"budi:x:1001:":                       {Name: "budi", GID: 1001},
+		"budi:x:1001:": {Name: "budi", GID: 1001},
 	}
 	for line, want := range tests {
 		group, err := parseGroup(line)
